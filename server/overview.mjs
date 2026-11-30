@@ -21,53 +21,65 @@ export function dailyActivity(access, now, days = 14) {
   return [...buckets].map(([date, value]) => ({ date, ...value }));
 }
 
-/** Active consents grouped by the place they were given to, in the order of first appearance. */
+/** Active consents grouped by the place (application or recipient unit) they were given to. */
 export function groupByPlace(consents) {
   const places = new Map();
   for (const item of consents) {
-    const key = item.whoAppId ?? item.who;
-    if (!places.has(key)) places.set(key, { who: item.who, whoAppId: item.whoAppId, consents: [] });
+    const key = item.whoAppId ?? item.recipientUnit ?? item.who;
+    if (!places.has(key)) places.set(key, { who: item.who, whoAppId: item.whoAppId, recipientUnit: item.recipientUnit, consents: [] });
     places.get(key).consents.push(item);
   }
   return [...places.values()];
 }
 
-/** How a capability call ended, in the three words a patient needs. */
+/** How a call ended, in the three words a patient needs. DX-OS 0.3 app events report `success`. */
 export const outcomeOf = state => {
-  if (state === "succeeded") return "done";
+  if (state === "succeeded" || state === "success") return "done";
   if (state === "accepted" || state === "running") return "pending";
-  if (state === "failed" || state === "auth_required" || state === "cancelled" || state === "timed_out") return "blocked";
+  if (state === "failed" || state === "denied" || state === "auth_required" || state === "cancelled" || state === "timed_out") return "blocked";
   return "unknown";
 };
 
-/** One line of Junctura's access log, shaped for the screen. Nothing about the data itself is in the log. */
+/**
+ * One line of Junctura's access log, shaped for the screen. DX-OS 0.3 merges capability calls and
+ * application events; `accessId` identifies either source, while capability entries keep their
+ * execution id and application entries name their app under `app`. Nothing about the data itself is
+ * in the log.
+ */
 export const accessEntry = entry => Object.freeze({
-  id: entry.executionId,
+  id: entry.accessId ?? entry.executionId,
   at: entry.accessedAt,
-  who: entry.consumer?.displayName ?? "Một ứng dụng chưa đặt tên",
-  whoAppId: entry.consumer?.appId,
+  who: entry.consumer?.displayName ?? entry.app?.displayName ?? "Một ứng dụng chưa đặt tên",
+  whoAppId: entry.consumer?.appId ?? entry.app?.appId,
   provider: entry.provider?.displayName ?? null,
   what: entry.capability?.title ?? entry.capability?.capabilityId ?? "Dữ liệu",
   purpose: entry.purpose,
   purposeLabel: PURPOSE_LABEL[entry.purpose] ?? entry.purpose,
-  outcome: outcomeOf(entry.state),
-  emergency: entry.emergency === true,
+  outcome: outcomeOf(entry.state ?? entry.outcome),
+  emergency: entry.exceptionalAccess === true || entry.emergency === true,
   review: entry.review ?? null,
 });
 
-/** The consent as the screen shows it. `state` is Junctura's: active, expired or revoked. */
-export const consentView = consent => Object.freeze({
-  id: consent.consentId,
-  who: consent.consumer?.displayName ?? "Một ứng dụng chưa đặt tên",
-  whoAppId: consent.consumer?.appId,
-  what: consent.capabilityTitle ?? consent.capabilityId,
-  capabilityId: consent.capabilityId,
-  purposes: consent.purposes.map(value => ({ value, label: PURPOSE_LABEL[value] ?? value })),
-  createdAt: consent.createdAt,
-  expiresAt: consent.expiresAt,
-  revokedAt: consent.revokedAt ?? null,
-  state: consent.state,
-});
+/**
+ * The consent as the screen shows it. `state` is Junctura's: active, expired or revoked. A DX-OS 0.3
+ * consent can target a recipient unit instead of a consumer application.
+ */
+export const consentView = consent => {
+  const recipientUnit = consent.recipientUnit ?? null;
+  return Object.freeze({
+    id: consent.consentId,
+    who: consent.consumer?.displayName ?? (recipientUnit ? `Đơn vị ${recipientUnit}` : "Một ứng dụng chưa đặt tên"),
+    whoAppId: consent.consumer?.appId,
+    recipientUnit,
+    what: consent.capabilityTitle ?? consent.capabilityId,
+    capabilityId: consent.capabilityId,
+    purposes: consent.purposes.map(value => ({ value, label: PURPOSE_LABEL[value] ?? value })),
+    createdAt: consent.createdAt,
+    expiresAt: consent.expiresAt,
+    revokedAt: consent.revokedAt ?? null,
+    state: consent.state,
+  });
+};
 
 const monthOf = value => vietnamDay(value).slice(0, 7);
 const monthLabel = key => `${key.slice(5)}/${key.slice(0, 4)}`;

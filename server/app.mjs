@@ -27,6 +27,9 @@ const securityHeaders = config => ({
 const MAX_BODY = 16 * 1024;
 const MAX_DAYS = 365;
 const DAY = 86_400_000;
+// DX-OS 0.3 access ids are `capability:<uuid>` or `app:<uuid>`; a bare uuid stays accepted for 0.2 rows.
+const ACCESS_ID = /^(?:(?:capability|app):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const withoutAccessPrefix = id => id.replace(/^(?:capability|app):/, "");
 
 class HttpError extends Error {
   constructor(status, code, extra = {}) {
@@ -82,6 +85,7 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
   };
   const loadConsents = async token => (await gatewayOrFail().listConsents(token)).consents.map(consentView);
   const loadAccess = async token => (await gatewayOrFail().accessLog(token)).entries.map(accessEntry);
+  const isFlagged = (flags, id) => flags.has(id) || flags.has(withoutAccessPrefix(id));
 
   async function route(req, url, { user, token }) {
     const { method } = req;
@@ -96,13 +100,13 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       if (path === "/api/access") {
         const log = await gatewayOrFail().accessLog(token);
         const flagged = profiles.flags.list(user.subject);
-        return [200, { entries: log.entries.map(accessEntry).map(entry => ({ ...entry, flagged: flagged.has(entry.id) })), truncated: log.truncated === true, generatedAt: log.generatedAt }];
+        return [200, { entries: log.entries.map(accessEntry).map(entry => ({ ...entry, flagged: isFlagged(flagged, entry.id) })), truncated: log.truncated === true, generatedAt: log.generatedAt }];
       }
       if (path === "/api/emergency") return [200, { entries: (await loadAccess(token)).filter(item => item.emergency) }];
       if (path === "/api/overview") {
         const [consents, access] = await Promise.all([loadConsents(token), loadAccess(token)]);
         const flagged = profiles.flags.list(user.subject);
-        return [200, { ...buildOverview({ consents, access, now: now() }), flagged: access.filter(item => flagged.has(item.id)).length }];
+        return [200, { ...buildOverview({ consents, access, now: now() }), flagged: access.filter(item => isFlagged(flagged, item.id)).length }];
       }
       if (path === "/api/profile") return [200, { ...profiles.get(user.subject), patientCode: user.patientCode }];
       return undefined;
@@ -118,11 +122,19 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       return [200, { ...profiles.save(user.subject, input, now()), patientCode: user.patientCode }];
     }
 
-    if ((method === "POST" || method === "DELETE") && (match = /^\/api\/access\/([0-9a-f-]{36})\/flag$/.exec(path))) {
-      if (!(await loadAccess(token)).some(item => item.id === match[1])) throw new HttpError(404, "not-found");
-      if (method === "POST") profiles.flags.add(user.subject, match[1], now());
-      else profiles.flags.remove(user.subject, match[1]);
-      return [200, { id: match[1], flagged: method === "POST" }];
+    if ((method === "POST" || method === "DELETE") && (match = /^\/api\/access\/([^/]+)\/flag$/.exec(path))) {
+      let id;
+      try { id = decodeURIComponent(match[1]); } catch { id = ""; }
+      if (ACCESS_ID.test(id)) {
+        const entry = (await loadAccess(token)).find(item => item.id === id || withoutAccessPrefix(item.id) === id);
+        if (!entry) throw new HttpError(404, "not-found");
+        if (method === "POST") profiles.flags.add(user.subject, entry.id, now());
+        else {
+          profiles.flags.remove(user.subject, entry.id);
+          profiles.flags.remove(user.subject, withoutAccessPrefix(entry.id));
+        }
+        return [200, { id: entry.id, flagged: method === "POST" }];
+      }
     }
 
     if (method === "POST" && path === "/api/consents") {

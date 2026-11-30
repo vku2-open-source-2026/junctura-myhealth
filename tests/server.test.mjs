@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APP_IDS, accessLine, fakeGateway, startApp } from "./helpers.mjs";
+import { APP_IDS, accessLine, appAccessLine, fakeGateway, startApp } from "./helpers.mjs";
 
 const HOSPITAL_ALLERGY = "junctura-hospital:allergy-list";
 
@@ -219,18 +219,20 @@ test("a patient can mark an access line as not recognised, and take the mark bac
   const app = await startApp();
   const an = app.signer.sign();
   const binh = app.signer.sign({ preferred_username: "benhnhan.binh" });
-  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  app.gateway.accessLog = async () => ({ entries: [accessLine(), accessLine({ executionId: id })], truncated: false, generatedAt: "2026-11-20T10:00:00.000Z" });
+  const executionId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const id = `capability:${executionId}`;
+  const path = `/api/access/${encodeURIComponent(id)}/flag`;
+  app.gateway.accessLog = async () => ({ entries: [accessLine(), accessLine({ executionId })], truncated: false, generatedAt: "2026-11-20T10:00:00.000Z" });
   try {
     const before = (await app.call("/api/access", { token: an })).body.entries;
     assert.ok(before.every(entry => entry.flagged === false));
-    assert.deepEqual((await app.call(`/api/access/${id}/flag`, { token: an, method: "POST" })).body, { id, flagged: true });
-    assert.deepEqual((await app.call(`/api/access/${id}/flag`, { token: an, method: "POST" })).body, { id, flagged: true }, "marking twice is harmless");
+    assert.deepEqual((await app.call(`/api/access/${executionId}/flag`, { token: an, method: "POST" })).body, { id, flagged: true }, "a 0.2 execution id is still recognised");
+    assert.deepEqual((await app.call(path, { token: an, method: "POST" })).body, { id, flagged: true }, "marking twice is harmless");
     const marked = (await app.call("/api/access", { token: an })).body.entries;
     assert.deepEqual(marked.filter(entry => entry.flagged).map(entry => entry.id), [id]);
     assert.equal((await app.call("/api/overview", { token: an })).body.flagged, 1);
     assert.equal((await app.call("/api/overview", { token: binh })).body.flagged, 0, "the mark belongs to one patient");
-    assert.deepEqual((await app.call(`/api/access/${id}/flag`, { token: an, method: "DELETE" })).body, { id, flagged: false });
+    assert.deepEqual((await app.call(path, { token: an, method: "DELETE" })).body, { id, flagged: false });
     assert.equal((await app.call("/api/overview", { token: an })).body.flagged, 0);
   } finally { await app.close(); }
 });
@@ -240,7 +242,58 @@ test("only a line of the patient's own access log can be marked", async () => {
   const an = app.signer.sign();
   try {
     assert.equal((await app.call("/api/access/cccccccc-cccc-4ccc-8ccc-cccccccccccc/flag", { token: an, method: "POST" })).status, 404);
+    assert.equal((await app.call("/api/access/capability:cccccccc-cccc-4ccc-8ccc-cccccccccccc/flag", { token: an, method: "POST" })).status, 404);
     assert.equal((await app.call("/api/access/not-an-id/flag", { token: an, method: "POST" })).status, 405);
     assert.equal((await app.call("/api/access/cccccccc-cccc-4ccc-8ccc-cccccccccccc/flag", { method: "POST" })).status, 401);
+  } finally { await app.close(); }
+});
+
+test("a mark saved under a 0.2 execution id still shows on its 0.3 access id", async () => {
+  const app = await startApp();
+  const token = app.signer.sign();
+  const executionId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const id = `capability:${executionId}`;
+  app.profiles.flags.add("s-an", executionId, new Date("2026-11-20T10:00:00.000Z"));
+  app.gateway.accessLog = async () => ({ entries: [accessLine({ executionId })], truncated: false, generatedAt: "2026-11-20T10:00:00.000Z" });
+  try {
+    const entries = (await app.call("/api/access", { token })).body.entries;
+    assert.equal(entries[0].id, id);
+    assert.equal(entries[0].flagged, true, "the old bare id still matches the prefixed access id");
+    assert.equal((await app.call("/api/overview", { token })).body.flagged, 1);
+    assert.deepEqual((await app.call(`/api/access/${encodeURIComponent(id)}/flag`, { token, method: "DELETE" })).body, { id, flagged: false });
+    assert.equal((await app.call("/api/overview", { token })).body.flagged, 0);
+  } finally { await app.close(); }
+});
+
+test("application access events and recipient-unit consents keep their 0.3 identity", async () => {
+  const app = await startApp();
+  const token = app.signer.sign();
+  const appId = "app:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const capabilityId = "capability:99999999-9999-4999-8999-999999999999";
+  app.gateway.accessLog = async () => ({
+    entries: [
+      appAccessLine(),
+      accessLine({ accessId: capabilityId, exceptionalAccess: true, emergency: undefined, review: "pending" }),
+    ], truncated: false, generatedAt: "2026-11-20T10:00:00.000Z",
+  });
+  app.gateway.listConsents = async () => ({ consents: [{
+    consentId: "11111111-1111-4111-8111-111111111111", recipientUnit: "unit-b",
+    capabilityId: `urn:junctura:capability:${APP_IDS["junctura-clinic"]}:allergy-list`, capabilityTitle: null,
+    purposes: ["treatment"], createdAt: "2026-11-01T00:00:00.000Z", expiresAt: "2027-01-01T00:00:00.000Z",
+    revokedAt: null, state: "active",
+  }] });
+  try {
+    const entries = (await app.call("/api/access", { token })).body.entries;
+    assert.deepEqual(entries.map(entry => entry.id), [appId, capabilityId]);
+    assert.equal(entries[0].who, "Bệnh viện Đà Nẵng");
+    assert.equal(entries[0].what, "Dữ liệu");
+    assert.equal(entries[0].outcome, "done");
+    assert.equal(entries[1].emergency, true, "exceptional access is the 0.3 name");
+    assert.deepEqual((await app.call(`/api/access/${encodeURIComponent(appId)}/flag`, { token, method: "POST" })).body, { id: appId, flagged: true });
+    const consents = (await app.call("/api/consents", { token })).body.consents;
+    assert.equal(consents[0].who, "Đơn vị unit-b");
+    assert.equal(consents[0].recipientUnit, "unit-b");
+    assert.equal(consents[0].what, `urn:junctura:capability:${APP_IDS["junctura-clinic"]}:allergy-list`);
+    assert.deepEqual((await app.call("/api/overview", { token })).body.places.map(place => place.recipientUnit), ["unit-b"]);
   } finally { await app.close(); }
 });
