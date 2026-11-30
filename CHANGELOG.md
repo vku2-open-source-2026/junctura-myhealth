@@ -9,6 +9,8 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-01
+
 ### Added
 
 - **Mark a look you do not recognise** on Who has looked: a button on each look, a "Đã đánh dấu" label, a hint to
@@ -37,6 +39,11 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 - Target Junctura DX-OS 0.3.0: use `accessId`, merged application access events and `exceptionalAccess` from
   `/v1/me/data-access`, show recipient-unit consents, send the required consent `Idempotency-Key`, and pass
   Junctura's 4xx error codes through.
+
+### Notes
+
+- Requires Junctura DX-OS 0.3.0.
+- 0.1.0 was never released or tagged; 0.2.0 is the first published version.
 
 ## 0.1.0 - 2026-11-20
 
