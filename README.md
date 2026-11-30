@@ -165,7 +165,7 @@ Danh sách lấy từ [hợp đồng năng lực dùng chung](https://github.com
 
 ## Bắt đầu nhanh
 
-**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục MyHealth; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
+**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [Junctura DX-OS 0.3.0](https://github.com/vku2-open-source-2026/junctura-dxos) đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục MyHealth; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
 
 ```sh
 git clone https://github.com/vku2-open-source-2026/junctura-myhealth.git
@@ -182,7 +182,7 @@ Mở <http://localhost:5183> và đăng nhập bằng `benhnhan.an` (Nguyễn V�
 
 **Xem trên điện thoại.** Đặt `HOST=0.0.0.0` rồi mở MyHealth bằng địa chỉ mạng nội bộ của máy. Chú ý: cổng đăng nhập chỉ chấp nhận địa chỉ đã đăng ký cho ứng dụng web (`localhost:5183`), nên để thử trên điện thoại thật cần đăng ký thêm địa chỉ đó trong Junctura.
 
-**Chạy bằng Docker.** Cần Docker, Junctura DX-OS đang chạy ở máy bạn (`npm run local:up`) và junctura-health đã chạy `demo:setup`:
+**Chạy bằng Docker.** Cần Docker, Junctura DX-OS 0.3.0 đang chạy ở máy bạn (`npm run local:up`) và junctura-health đã chạy `demo:setup`:
 
 ```sh
 docker compose up --build

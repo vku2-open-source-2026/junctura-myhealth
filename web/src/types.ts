@@ -14,7 +14,7 @@ export interface ConsentOption {
 
 export type ConsentState = "active" | "expired" | "revoked";
 export interface Consent {
-  id: string; who: string; whoAppId?: string; what: string; capabilityId: string; purposes: Purpose[];
+  id: string; who: string; whoAppId?: string; recipientUnit?: string | null; what: string; capabilityId: string; purposes: Purpose[];
   createdAt: string; expiresAt: string; revokedAt: string | null; state: ConsentState;
 }
 
@@ -27,7 +27,7 @@ export interface AccessEntry {
 
 export interface DayCount { date: string; count: number; blocked: number }
 /** Active consents given to one place. */
-export interface Place { who: string; whoAppId?: string; consents: Consent[] }
+export interface Place { who: string; whoAppId?: string; recipientUnit?: string | null; consents: Consent[] }
 
 /** What happened to the patient's data this month, as plain sentences. */
 export interface MonthSummary {

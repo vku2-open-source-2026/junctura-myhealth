@@ -34,6 +34,9 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 - Redesigned the interface: Overview shows places allowed, a 14-day activity chart with a text alternative and the
   latest looks; Consents groups by place and suggests places not yet allowed; Who has looked is grouped by day with a
   stat strip; Emergency explains the three steps. `/api/overview` now also returns `places`, `daily` and `recent`.
+- Target Junctura DX-OS 0.3.0: use `accessId`, merged application access events and `exceptionalAccess` from
+  `/v1/me/data-access`, show recipient-unit consents, send the required consent `Idempotency-Key`, and pass
+  Junctura's 4xx error codes through.
 
 ## 0.1.0 - 2026-11-20
 

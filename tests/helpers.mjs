@@ -69,11 +69,21 @@ export function fakeGateway({ access = {} } = {}) {
   };
 }
 
-export const accessLine = (patch = {}) => ({
-  executionId: "99999999-9999-4999-8999-999999999999", accessedAt: "2026-11-18T08:00:00.000Z", purpose: "treatment", state: "succeeded",
-  consumer: { appId: APP_IDS["junctura-hospital"], displayName: "Bệnh viện Đà Nẵng" }, provider: { appId: APP_IDS["junctura-clinic"], displayName: "Trạm Y tế" },
-  capability: { capabilityId: `urn:junctura:capability:${APP_IDS["junctura-clinic"]}:allergy-list`, version: "1.0.0", title: "Danh sách dị ứng" },
-  emergency: false, review: null, ...patch,
+export const accessLine = (patch = {}) => {
+  const executionId = patch.executionId ?? "99999999-9999-4999-8999-999999999999";
+  return {
+    source: "capability", accessId: `capability:${executionId}`, executionId, accessedAt: "2026-11-18T08:00:00.000Z", purpose: "treatment", state: "succeeded",
+    consumer: { appId: APP_IDS["junctura-hospital"], displayName: "Bệnh viện Đà Nẵng" }, provider: { appId: APP_IDS["junctura-clinic"], displayName: "Trạm Y tế" },
+    capability: { capabilityId: `urn:junctura:capability:${APP_IDS["junctura-clinic"]}:allergy-list`, version: "1.0.0", title: "Danh sách dị ứng" },
+    emergency: false, review: null, flaggedAt: null, ...patch,
+  };
+};
+
+/** A DX-OS 0.3 application-sourced access event, which has an app and an action instead of a capability. */
+export const appAccessLine = (patch = {}) => ({
+  source: "application", accessId: "app:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", accessedAt: "2026-11-19T08:00:00.000Z",
+  purpose: "resource.read", flaggedAt: null, app: { appId: APP_IDS["junctura-hospital"], displayName: "Bệnh viện Đà Nẵng" },
+  action: "record.viewed", outcome: "success", ...patch,
 });
 
 /** Starts the real app on an ephemeral port with a fake identity provider key set and a fake Junctura. */
@@ -95,5 +105,5 @@ export async function startApp(options = {}) {
     });
     return { status: response.status, body: await response.json().catch(() => null) };
   };
-  return { signer, base, gateway, call, close: () => new Promise(resolve => server.close(resolve).on("close", () => profiles.close())) };
+  return { signer, base, gateway, profiles, call, close: () => new Promise(resolve => server.close(resolve).on("close", () => profiles.close())) };
 }

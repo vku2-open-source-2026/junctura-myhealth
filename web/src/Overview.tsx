@@ -53,7 +53,7 @@ export function Overview() {
               <Card><EmptyState title="Chưa có nơi nào được phép xem" action={<Link to="/dong-thuan"><Button>Cho phép một nơi</Button></Link>}>Khi bạn chưa đồng ý, các nơi khác không xem được dữ liệu của bạn, trừ khi là cấp cứu.</EmptyState></Card>
             ) : (
               <ul className="grid gap-4 sm:grid-cols-2">{overview.places.map(place => (
-                <li key={place.whoAppId ?? place.who}>
+                <li key={place.whoAppId ?? place.recipientUnit ?? place.who}>
                   <Card className="h-full">
                     <div className="flex items-center gap-3"><PlaceAvatar who={place.who} large /><p className="text-lg font-semibold text-ink">{place.who}</p></div>
                     <ul className="mt-3 space-y-2">{place.consents.map(item => (
