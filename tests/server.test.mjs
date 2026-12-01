@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APP_IDS, accessLine, appAccessLine, fakeGateway, startApp } from "./helpers.mjs";
+import { APP_IDS, accessLine, appAccessLine, fakeGateway, fakeRecordClient, startApp } from "./helpers.mjs";
 
 const HOSPITAL_ALLERGY = "junctura-hospital:allergy-list";
 
@@ -176,6 +176,19 @@ test("when Junctura is unreachable the patient is told, not shown an empty list"
   } finally { await app.close(); }
 });
 
+test("when the record store is unreachable the patient is told, not shown an empty profile", async () => {
+  const client = fakeRecordClient();
+  const app = await startApp({ client });
+  client.fail();
+  try {
+    for (const [path, method, body] of [["/api/profile", "GET"], ["/api/profile", "PUT", { note: "x" }], ["/api/access", "GET"]]) {
+      const answer = await app.call(path, { token: app.signer.sign(), method, body });
+      assert.equal(answer.status, 503, `${method} ${path}`);
+      assert.equal(answer.body.error, "store-unavailable");
+    }
+  } finally { await app.close(); }
+});
+
 test("without a Junctura address consent routes answer 503", async () => {
   const app = await startApp({ gateway: undefined });
   try { assert.equal((await app.call("/api/consents", { token: app.signer.sign() })).status, 503); } finally { await app.close(); }
@@ -253,7 +266,7 @@ test("a mark saved under a 0.2 execution id still shows on its 0.3 access id", a
   const token = app.signer.sign();
   const executionId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const id = `capability:${executionId}`;
-  app.profiles.flags.add("s-an", executionId, new Date("2026-11-20T10:00:00.000Z"));
+  await app.profiles.flags.add("s-an", executionId, new Date("2026-11-20T10:00:00.000Z"));
   app.gateway.accessLog = async () => ({ entries: [accessLine({ executionId })], truncated: false, generatedAt: "2026-11-20T10:00:00.000Z" });
   try {
     const entries = (await app.call("/api/access", { token })).body.entries;

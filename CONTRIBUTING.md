@@ -26,7 +26,7 @@
 - **Không chép thư viện vào repo.** Khai báo trong `package.json` và commit lockfile; `node_modules/` không bao giờ được commit.
 - **Không dùng dữ liệu người bệnh thật.** Chỉ dùng dữ liệu giả lập (xem `junctura-health/seed`).
 - **Không commit bí mật** (`.env`, khóa, token). Dùng `.env.example` để mô tả biến môi trường.
-- **MyHealth không giữ bệnh án.** Đồng thuận và nhật ký truy cập luôn lấy từ Junctura; chỉ phần người bệnh tự khai mới lưu cục bộ.
+- **MyHealth không giữ bệnh án.** Đồng thuận và nhật ký truy cập luôn lấy từ Junctura; phần người bệnh tự khai và dấu "không nhận ra" là bản ghi của app trên Junctura DX-OS, không lưu cục bộ.
 - Hợp đồng năng lực dùng chung nằm ở `junctura-health/contracts`; đổi hợp đồng phải sửa ở đó trước.
 - Ghi thay đổi đáng chú ý vào mục `Unreleased` của `CHANGELOG.md`.
 - **Lỗ hổng bảo mật** báo riêng theo [SECURITY.md](SECURITY.md), không mở Issue công khai. Mọi người tham gia theo [Quy tắc ứng xử](CODE_OF_CONDUCT.md).

@@ -15,10 +15,11 @@ Cùng giấy phép Apache-2.0, do nhóm dự án phát hành.
 | --- | --- | --- |
 | [`@junctura/health-contracts`](https://www.npmjs.com/package/@junctura/health-contracts) | Hợp đồng năng lực dùng chung | Apache-2.0 |
 | [`@junctura/health-ui`](https://www.npmjs.com/package/@junctura/health-ui) | Thư viện giao diện React dùng chung | Apache-2.0 |
+| [`@junctura/server-client`](https://www.npmjs.com/package/@junctura/server-client) | Client backend của Junctura DX-OS (bản ghi `/v2/data`) | Apache-2.0 |
 
 ## 2. Thư viện đi cùng bản build giao diện
 
-Các gói này được đóng vào `web/dist` khi chạy `npm run build`. Máy chủ Node.js chỉ dùng `@junctura/health-contracts` ở trên (SQLite lấy từ `node:sqlite` có sẵn trong Node).
+Các gói này được đóng vào `web/dist` khi chạy `npm run build`. Máy chủ Node.js dùng `@junctura/health-contracts` và `@junctura/server-client` ở trên; không có thư viện cơ sở dữ liệu cục bộ.
 
 | Gói | Phiên bản | Giấy phép | Dùng để |
 | --- | --- | --- | --- |
@@ -53,7 +54,8 @@ Các gói MPL-2.0 là công cụ biên dịch (như `lightningcss`), được d�
 | Dữ liệu | Nguồn | Ghi chú |
 | --- | --- | --- |
 | Tài khoản người bệnh mẫu | Do bộ sinh [`junctura-health/seed`](https://github.com/vku2-open-source-2026/junctura-health/tree/main/seed) tạo ra, đọc từ checkout junctura-health | **Giả lập hoàn toàn**, không mô tả người thật |
-| Thông tin tự khai (liên hệ khẩn cấp, nhóm máu, ghi chú) | Người dùng tự nhập | Lưu trong SQLite cục bộ; bản demo chỉ nên nhập dữ liệu giả |
+| Thông tin tự khai (liên hệ khẩn cấp, nhóm máu, ghi chú) | Người dùng tự nhập | Lưu thành bản ghi của app trên Junctura DX-OS; bản demo chỉ nên nhập dữ liệu giả |
+| Dấu "không nhận ra" trên một lượt xem | Người dùng tự đánh dấu | Lưu thành bản ghi của app trên Junctura DX-OS, chỉ gồm id của dòng nhật ký |
 
 ## 5. Dịch vụ bên ngoài
 

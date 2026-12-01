@@ -10,8 +10,9 @@ const DEFAULT_PORT = 5183;
  * Configuration comes from the environment. For the local demo, the credentials file that
  * `npm run demo:setup` (junctura-health) wrote for this app is read too; real environment
  * variables win over the file. Nothing here is sent to a browser except the public issuer and
- * the public web client id. MyHealth holds no backend secret: it forwards the signed-in
- * person's own token to Junctura, so Junctura decides what that person may see and change.
+ * the public web client id. Consents and the access log use the signed-in person's own token, so
+ * Junctura decides what that person may see and change. The app's backend credential is used only
+ * for MyHealth's own record collections (the self-declared profile and its marks) through /v2.
  */
 export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
   const healthDir = resolve(cwd, env.JUNCTURA_HEALTH_DIR ?? "../junctura-health");
@@ -30,7 +31,12 @@ export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
   if (baseUrl && !/^https?:\/\//.test(baseUrl)) throw new Error("JUNCTURA_URL must start with http:// or https://");
   return Object.freeze({
     /** Gateway of Junctura DX-OS (Layer 1); null when not set, and then consent calls answer 503. */
-    junctura: baseUrl ? Object.freeze({ baseUrl: baseUrl.replace(/\/+$/, "") }) : null,
+    junctura: baseUrl ? Object.freeze({
+      baseUrl: baseUrl.replace(/\/+$/, ""),
+      /** Backend credential of this app, used only for its own /v2 record collections. */
+      clientId: get("JUNCTURA_APP_CLIENT_ID"),
+      clientSecret: get("JUNCTURA_APP_CLIENT_SECRET"),
+    }) : null,
     issuer: issuer.replace(/\/+$/, ""),
     /** Where to fetch the signing keys when the public issuer address is not reachable from here (for example inside a container). Tokens are still checked against `issuer`. */
     issuerInternal: (get("JUNCTURA_ISSUER_INTERNAL") ?? issuer).replace(/\/+$/, ""),
@@ -38,7 +44,6 @@ export function loadConfig({ env = process.env, cwd = process.cwd() } = {}) {
     port,
     host: get("HOST") ?? "127.0.0.1",
     healthDir,
-    dbFile: resolve(cwd, get("MYHEALTH_DB") ?? "data/myhealth.db"),
     staticDir: resolve(cwd, get("MYHEALTH_STATIC_DIR") ?? "web/dist"),
   });
 }

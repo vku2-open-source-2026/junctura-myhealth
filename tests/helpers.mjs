@@ -4,7 +4,7 @@ import { createSign, generateKeyPairSync } from "node:crypto";
 import { createServer } from "node:http";
 import { createApp } from "../server/app.mjs";
 import { createVerifier } from "../server/jwt.mjs";
-import { openProfiles } from "../server/profile.mjs";
+import { createProfileStore } from "../server/profile.mjs";
 
 export const ISSUER = "https://id.example.test/identity/realms/junctura";
 export const CLIENT = "health-myhealth-web";
@@ -69,6 +69,62 @@ export function fakeGateway({ access = {} } = {}) {
   };
 }
 
+/**
+ * A stand-in for the Core /v2 record store: keeps appended record bodies per collection, honours
+ * the indexed `where[field]=eq:"value"` filter, declares schemas with PUT, and pages with a cursor.
+ * It records every call so tests can see the body shape and Idempotency-Key.
+ */
+export function fakeRecordClient({ pageSize = 100 } = {}) {
+  const schemas = new Map();
+  const records = new Map();
+  const calls = [];
+  let counter = 0;
+  let failing = false;
+  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
+  const collectionOf = name => records.get(name) ?? records.set(name, []).get(name);
+  const request = async (path, { method = "GET", json, idempotencyKey } = {}) => {
+    calls.push({ path, method, json, idempotencyKey });
+    if (failing) throw new Error("core unavailable");
+    const url = new URL(path, "http://core.test");
+    const schema = /^\/v2\/data-schemas\/([^/]+)$/.exec(url.pathname);
+    if (schema) {
+      const name = decodeURIComponent(schema[1]);
+      if (method !== "PUT") return reply(405, { error: "method_not_allowed" });
+      schemas.set(name, json);
+      return reply(200, { collection: name, ...json });
+    }
+    const collection = /^\/v2\/data\/([^/]+)$/.exec(url.pathname);
+    if (!collection) return reply(404, { error: "not_found" });
+    const name = decodeURIComponent(collection[1]);
+    if (method === "POST") {
+      const record = { id: `record-${++counter}`, data: json.data };
+      collectionOf(name).push(record);
+      return reply(201, { id: record.id, collection: name, data: record.data });
+    }
+    if (method === "GET") {
+      let items = collectionOf(name).map(record => record.data);
+      for (const [key, condition] of url.searchParams) {
+        const match = /^where\[(.+)\]$/.exec(key);
+        if (!match || !condition.startsWith("eq:")) continue;
+        const value = JSON.parse(condition.slice(3));
+        items = items.filter(item => item[match[1]] === value);
+      }
+      const start = Number(url.searchParams.get("cursor") ?? 0);
+      const page = items.slice(start, start + pageSize);
+      const next = start + pageSize < items.length ? String(start + pageSize) : null;
+      return reply(200, { items: page.map((data, index) => ({ id: `record-${start + index + 1}`, collection: name, data })), nextCursor: next });
+    }
+    return reply(405, { error: "method_not_allowed" });
+  };
+  return {
+    request,
+    schemas,
+    records,
+    calls,
+    fail: (value = true) => { failing = value; },
+  };
+}
+
 export const accessLine = (patch = {}) => {
   const executionId = patch.executionId ?? "99999999-9999-4999-8999-999999999999";
   return {
@@ -90,10 +146,12 @@ export const appAccessLine = (patch = {}) => ({
 export async function startApp(options = {}) {
   const { staticDir = "/nonexistent", appIds = APP_IDS } = options;
   const gateway = "gateway" in options ? options.gateway : fakeGateway();
+  const client = options.client ?? fakeRecordClient();
   const signer = makeSigner();
   const config = { issuer: ISSUER, webClientId: CLIENT, staticDir };
   const verifier = createVerifier({ issuer: ISSUER, clientId: CLIENT, getJson: async () => ({ keys: [signer.jwk] }) });
-  const profiles = openProfiles(":memory:");
+  const profiles = createProfileStore({ client });
+  await profiles.ready();
   const server = createServer(createApp({ config, patients: PATIENTS, verifier, gateway, profiles, appIds, now: () => NOW }));
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -105,5 +163,5 @@ export async function startApp(options = {}) {
     });
     return { status: response.status, body: await response.json().catch(() => null) };
   };
-  return { signer, base, gateway, profiles, call, close: () => new Promise(resolve => server.close(resolve).on("close", () => profiles.close())) };
+  return { signer, base, gateway, client, profiles, call, close: () => new Promise(resolve => server.close(resolve)) };
 }

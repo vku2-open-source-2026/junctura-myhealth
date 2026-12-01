@@ -9,6 +9,12 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Store the self-declared profile and "not recognised" marks as app records on Junctura DX-OS through
+  `@junctura/server-client` (`myhealth_profile`, `myhealth_flagged_access`); remove SQLite, `MYHEALTH_DB`,
+  the data directory and the Compose data volume.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

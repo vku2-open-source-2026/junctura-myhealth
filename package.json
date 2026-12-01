@@ -24,10 +24,12 @@
     "web:install": "npm --prefix web ci",
     "web:test": "npm --prefix web test",
     "check": "node scripts/check.mjs",
+    "check:storage": "node scripts/check-storage.mjs",
     "check:reuse": "node scripts/check-reuse.mjs",
     "test": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
-    "@junctura/health-contracts": "^1.1.0"
+    "@junctura/health-contracts": "^1.1.0",
+    "@junctura/server-client": "^0.1.0"
   }
 }
