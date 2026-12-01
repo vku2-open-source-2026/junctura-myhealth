@@ -9,6 +9,8 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-01
+
 ### Changed
 
 - Store the self-declared profile and "not recognised" marks as app records on Junctura DX-OS through

@@ -181,7 +181,7 @@ npm run build         # build giao diện vào web/dist
 npm start             # chạy máy chủ
 ```
 
-Hoặc dùng bản phát hành: tải `junctura-myhealth-0.2.0.tar.gz` và `junctura-myhealth-0.2.0.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-myhealth/releases), kiểm tra bằng `sha256sum -c junctura-myhealth-0.2.0.tar.gz.sha256`, giải nén (`tar -xzf junctura-myhealth-0.2.0.tar.gz`), vào thư mục `junctura-myhealth-0.2.0` rồi chạy các lệnh trên từ `npm ci`.
+Hoặc dùng bản phát hành: tải `junctura-myhealth-0.2.1.tar.gz` và `junctura-myhealth-0.2.1.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-myhealth/releases), kiểm tra bằng `sha256sum -c junctura-myhealth-0.2.1.tar.gz.sha256`, giải nén (`tar -xzf junctura-myhealth-0.2.1.tar.gz`), vào thư mục `junctura-myhealth-0.2.1` rồi chạy các lệnh trên từ `npm ci`.
 
 Mở <http://localhost:5183> và đăng nhập bằng `benhnhan.an` (Nguyễn Văn An). Mật khẩu demo nằm trong `.junctura/demo/accounts.env` của junctura-health. Tài khoản `benhnhan.binh` dùng cho cảnh cấp cứu.
 
@@ -310,7 +310,7 @@ GitHub Actions chạy các lệnh này ở mỗi Pull Request.
 - [ ] Báo lượt xem lạ cho nơi đã xem hoặc cơ quan quản lý (cần thêm hợp đồng ở Tầng 1; hiện dấu chỉ nằm trong Sổ sức khỏe).
 - [ ] Xem hồ sơ của chính mình (cần thêm một hợp đồng `health-record-view` ở junctura-health).
 - [ ] Nhắc tiêm chủng.
-- [ ] Bản phát hành `v0.2.0` kèm gói `.tar.gz`.
+- [ ] Bản phát hành `v0.2.1` kèm gói `.tar.gz`.
 
 Tiến độ chi tiết ở [Issues](https://github.com/vku2-open-source-2026/junctura-myhealth/issues).
 
