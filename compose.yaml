@@ -11,20 +11,13 @@ services:
   myhealth:
     build: .
     image: junctura-myhealth:local
-    ports:
-      - "5183:5183"
+    # The storage SDK accepts plain HTTP only on loopback, so the container shares the host network and
+    # reaches the local DX-OS gateway at 127.0.0.1:8080. The app still listens on port 5183.
+    network_mode: host
     environment:
-      # The browser reaches Junctura at localhost:8080 (from the demo credentials file), but inside the
-      # container "localhost" is the container itself. These two addresses point at the host instead.
-      JUNCTURA_URL: ${JUNCTURA_URL_INTERNAL:-http://host.docker.internal:8080}
-      JUNCTURA_ISSUER_INTERNAL: ${JUNCTURA_ISSUER_INTERNAL:-http://host.docker.internal:8080/identity/realms/junctura}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      JUNCTURA_URL: ${JUNCTURA_URL_INTERNAL:-http://127.0.0.1:8080}
+      JUNCTURA_ISSUER_INTERNAL: ${JUNCTURA_ISSUER_INTERNAL:-http://127.0.0.1:8080/identity/realms/junctura}
     volumes:
-      # Demo accounts and credentials, read only. The database lives in the "myhealth-data" volume.
+      # Demo accounts and credentials, read only. Business records live on Junctura DX-OS.
       - ${JUNCTURA_HEALTH_DIR:-../junctura-health}:/junctura-health:ro
-      - myhealth-data:/data
     restart: unless-stopped
-
-volumes:
-  myhealth-data:

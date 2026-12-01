@@ -1,47 +1,122 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { appendRecord, listRecords, registerSchema } from "./records.mjs";
 
 export const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+export const PROFILE_COLLECTION = "myhealth_profile";
+export const FLAGGED_COLLECTION = "myhealth_flagged_access";
+
+const PROFILE_SCHEMA = Object.freeze({
+  schema: Object.freeze({
+    type: "object",
+    required: ["subject", "updatedAt"],
+    properties: {
+      subject: { type: "string", minLength: 1, maxLength: 255 },
+      contactName: { type: "string", maxLength: 80 },
+      contactPhone: { type: "string", maxLength: 20 },
+      bloodType: { type: "string", maxLength: 3 },
+      note: { type: "string", maxLength: 500 },
+      updatedAt: { type: "string", format: "date-time" },
+    },
+  }),
+  indexed: ["subject"],
+  uniqueKey: null,
+  searchable: [],
+  sensitive: ["contactName", "contactPhone", "bloodType", "note"],
+});
+
+const FLAGGED_SCHEMA = Object.freeze({
+  schema: Object.freeze({
+    type: "object",
+    required: ["subject", "entryId", "flagged", "at"],
+    properties: {
+      subject: { type: "string", minLength: 1, maxLength: 255 },
+      entryId: { type: "string", minLength: 1, maxLength: 128 },
+      flagged: { type: "boolean" },
+      at: { type: "string", format: "date-time" },
+    },
+  }),
+  indexed: ["subject"],
+  uniqueKey: null,
+  searchable: [],
+  sensitive: [],
+});
+
+const emptyProfile = { contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null };
+const shape = data => (data
+  ? {
+    contactName: data.contactName ?? "",
+    contactPhone: data.contactPhone ?? "",
+    bloodType: data.bloodType ?? "",
+    note: data.note ?? "",
+    updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : null,
+  }
+  : { ...emptyProfile });
+
+const forSubject = subject => ({ where: { subject: `eq:${JSON.stringify(subject)}` } });
+const validProfile = (record, subject) => record?.subject === subject
+  && typeof record.updatedAt === "string" && Number.isFinite(Date.parse(record.updatedAt));
+const validFlag = (record, subject) => record?.subject === subject
+  && typeof record.entryId === "string" && record.entryId.length > 0 && typeof record.flagged === "boolean";
 
 /**
- * What a person writes about themselves (emergency contact, blood type, a note). It is the only
- * thing MyHealth stores, kept in a small local SQLite file under the person's Junctura subject.
- * Clinical records stay with the clinic and hospital; this is not one of them.
+ * What a person writes about themselves (emergency contact, blood type, a note) and the access-log
+ * lines they marked as not recognised. Both live as records of this app on the Junctura DX-OS
+ * record store, keyed by the person's Junctura subject. The store is append-only: the newest
+ * profile record and the newest mark per access id are the current state. Clinical records stay
+ * with the clinic and hospital; this is not one of them.
  */
-export function openProfiles(file = ":memory:") {
-  if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec(`CREATE TABLE IF NOT EXISTS profile (
-    subject TEXT PRIMARY KEY, contact_name TEXT, contact_phone TEXT, blood_type TEXT, note TEXT, updated_at TEXT NOT NULL
-  ) STRICT`);
-  db.exec(`CREATE TABLE IF NOT EXISTS flagged_access (
-    subject TEXT NOT NULL, entry_id TEXT NOT NULL, flagged_at TEXT NOT NULL, PRIMARY KEY (subject, entry_id)
-  ) STRICT`);
-  const listFlags = db.prepare("SELECT entry_id FROM flagged_access WHERE subject = ?");
-  const addFlag = db.prepare("INSERT OR IGNORE INTO flagged_access (subject, entry_id, flagged_at) VALUES (?, ?, ?)");
-  const removeFlag = db.prepare("DELETE FROM flagged_access WHERE subject = ? AND entry_id = ?");
-  const select = db.prepare("SELECT contact_name, contact_phone, blood_type, note, updated_at FROM profile WHERE subject = ?");
-  const upsert = db.prepare(`INSERT INTO profile (subject, contact_name, contact_phone, blood_type, note, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(subject) DO UPDATE SET contact_name = excluded.contact_name, contact_phone = excluded.contact_phone,
-      blood_type = excluded.blood_type, note = excluded.note, updated_at = excluded.updated_at`);
-  const shape = row => (row
-    ? { contactName: row.contact_name ?? "", contactPhone: row.contact_phone ?? "", bloodType: row.blood_type ?? "", note: row.note ?? "", updatedAt: row.updated_at }
-    : { contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null });
-  return {
-    get: subject => shape(select.get(subject)),
-    save(subject, value, now = new Date()) {
-      upsert.run(subject, value.contactName ?? null, value.contactPhone ?? null, value.bloodType ?? null, value.note ?? null, now.toISOString());
-      return shape(select.get(subject));
+export function createProfileStore({ client }) {
+  const list = async (collection, subject) => listRecords(client, collection, forSubject(subject));
+
+  return Object.freeze({
+    /** Declares the two collection schemas; call once at startup. */
+    async ready() {
+      await registerSchema(client, PROFILE_COLLECTION, PROFILE_SCHEMA);
+      await registerSchema(client, FLAGGED_COLLECTION, FLAGGED_SCHEMA);
     },
+
+    async get(subject) {
+      let latest = null;
+      let latestTime = -Infinity;
+      for (const record of await list(PROFILE_COLLECTION, subject)) {
+        if (!validProfile(record, subject)) continue;
+        const time = Date.parse(record.updatedAt);
+        if (time < latestTime) continue;
+        latest = record;
+        latestTime = time;
+      }
+      return shape(latest);
+    },
+
+    async save(subject, value, now = new Date()) {
+      const entry = {
+        subject,
+        contactName: value.contactName ?? "",
+        contactPhone: value.contactPhone ?? "",
+        bloodType: value.bloodType ?? "",
+        note: value.note ?? "",
+        updatedAt: now.toISOString(),
+      };
+      await appendRecord(client, PROFILE_COLLECTION, entry);
+      return shape(entry);
+    },
+
     /** Access-log lines the person marked "I do not recognise this". Only the line's id is kept, never what it was about. */
-    flags: {
-      list: subject => new Set(listFlags.all(subject).map(row => row.entry_id)),
-      add: (subject, entryId, now = new Date()) => void addFlag.run(subject, entryId, now.toISOString()),
-      remove: (subject, entryId) => void removeFlag.run(subject, entryId),
-    },
-    close: () => db.close(),
-  };
+    flags: Object.freeze({
+      async list(subject) {
+        const marks = new Map();
+        for (const record of await list(FLAGGED_COLLECTION, subject)) {
+          if (validFlag(record, subject)) marks.set(record.entryId, record.flagged);
+        }
+        return new Set([...marks].filter(([, flagged]) => flagged).map(([entryId]) => entryId));
+      },
+      async add(subject, entryId, now = new Date()) {
+        await appendRecord(client, FLAGGED_COLLECTION, { subject, entryId, flagged: true, at: now.toISOString() });
+      },
+      async remove(subject, entryId, now = new Date()) {
+        await appendRecord(client, FLAGGED_COLLECTION, { subject, entryId, flagged: false, at: now.toISOString() });
+      },
+    }),
+  });
 }

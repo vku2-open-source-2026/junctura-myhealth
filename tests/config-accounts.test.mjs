@@ -34,17 +34,19 @@ test("config requires the Junctura issuer and web client", () => {
   assert.throws(() => loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: "/nonexistent.env" } }), /JUNCTURA_ISSUER/);
 });
 
-test("config reads the demo credentials file, lets the environment win, and needs no secret", () => {
+test("config reads the demo credentials file, lets the environment win, and loads the app backend credential", () => {
   const dir = mkdtempSync(join(tmpdir(), "myhealth-env-"));
   const file = join(dir, "m.env");
-  writeFileSync(file, "JUNCTURA_URL=http://localhost:8080/\nJUNCTURA_ISSUER=https://id.example.test/identity/realms/junctura/\nJUNCTURA_WEB_CLIENT_ID=health-myhealth-web\nWEB_PORT=5183\nJUNCTURA_APP_CLIENT_SECRET=never-used\n");
+  writeFileSync(file, "JUNCTURA_URL=http://localhost:8080/\nJUNCTURA_ISSUER=https://id.example.test/identity/realms/junctura/\nJUNCTURA_WEB_CLIENT_ID=health-myhealth-web\nJUNCTURA_APP_CLIENT_ID=health-myhealth\nJUNCTURA_APP_CLIENT_SECRET=test-only-secret\nWEB_PORT=5183\n");
   const config = loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: file }, cwd: dir });
   assert.equal(config.issuer, "https://id.example.test/identity/realms/junctura");
   assert.equal(config.junctura.baseUrl, "http://localhost:8080");
+  assert.equal(config.junctura.clientId, "health-myhealth");
+  assert.equal(config.junctura.clientSecret, "test-only-secret");
   assert.equal(config.port, 5183);
   assert.equal(config.issuerInternal, config.issuer);
-  assert.ok(!JSON.stringify(config).includes("never-used"), "the backend secret is never loaded");
   assert.equal(loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: file, PORT: "6000" }, cwd: dir }).port, 6000);
+  assert.equal(loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: file, JUNCTURA_APP_CLIENT_ID: "other" }, cwd: dir }).junctura.clientId, "other");
   assert.throws(() => loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: file, PORT: "99999" }, cwd: dir }), /PORT/);
   assert.throws(() => loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: file, JUNCTURA_URL: "ftp://x" }, cwd: dir }), /JUNCTURA_URL/);
 });

@@ -83,6 +83,10 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
     if (!gateway) throw new HttpError(503, "junctura-not-configured");
     return gateway;
   };
+  const storeOrFail = () => {
+    if (!profiles) throw new HttpError(503, "store-not-configured");
+    return profiles;
+  };
   const loadConsents = async token => (await gatewayOrFail().listConsents(token)).consents.map(consentView);
   const loadAccess = async token => (await gatewayOrFail().accessLog(token)).entries.map(accessEntry);
   const isFlagged = (flags, id) => flags.has(id) || flags.has(withoutAccessPrefix(id));
@@ -99,16 +103,15 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       if (path === "/api/consents") return [200, { consents: await loadConsents(token) }];
       if (path === "/api/access") {
         const log = await gatewayOrFail().accessLog(token);
-        const flagged = profiles.flags.list(user.subject);
+        const flagged = await storeOrFail().flags.list(user.subject);
         return [200, { entries: log.entries.map(accessEntry).map(entry => ({ ...entry, flagged: isFlagged(flagged, entry.id) })), truncated: log.truncated === true, generatedAt: log.generatedAt }];
       }
       if (path === "/api/emergency") return [200, { entries: (await loadAccess(token)).filter(item => item.emergency) }];
       if (path === "/api/overview") {
-        const [consents, access] = await Promise.all([loadConsents(token), loadAccess(token)]);
-        const flagged = profiles.flags.list(user.subject);
+        const [consents, access, flagged] = await Promise.all([loadConsents(token), loadAccess(token), storeOrFail().flags.list(user.subject)]);
         return [200, { ...buildOverview({ consents, access, now: now() }), flagged: access.filter(item => isFlagged(flagged, item.id)).length }];
       }
-      if (path === "/api/profile") return [200, { ...profiles.get(user.subject), patientCode: user.patientCode }];
+      if (path === "/api/profile") return [200, { ...(await storeOrFail().get(user.subject)), patientCode: user.patientCode }];
       return undefined;
     }
 
@@ -119,7 +122,7 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
         bloodType: oneOf("nhóm máu", BLOOD_TYPES, { required: false }),
         note: text("Ghi chú", { max: 500, required: false }),
       });
-      return [200, { ...profiles.save(user.subject, input, now()), patientCode: user.patientCode }];
+      return [200, { ...(await storeOrFail().save(user.subject, input, now())), patientCode: user.patientCode }];
     }
 
     if ((method === "POST" || method === "DELETE") && (match = /^\/api\/access\/([^/]+)\/flag$/.exec(path))) {
@@ -128,10 +131,11 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       if (ACCESS_ID.test(id)) {
         const entry = (await loadAccess(token)).find(item => item.id === id || withoutAccessPrefix(item.id) === id);
         if (!entry) throw new HttpError(404, "not-found");
-        if (method === "POST") profiles.flags.add(user.subject, entry.id, now());
+        const store = storeOrFail();
+        if (method === "POST") await store.flags.add(user.subject, entry.id, now());
         else {
-          profiles.flags.remove(user.subject, entry.id);
-          profiles.flags.remove(user.subject, withoutAccessPrefix(entry.id));
+          await store.flags.remove(user.subject, entry.id, now());
+          await store.flags.remove(user.subject, withoutAccessPrefix(entry.id), now());
         }
         return [200, { id: entry.id, flagged: method === "POST" }];
       }
@@ -168,6 +172,7 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
   function answerFailure(res, error) {
     if (error instanceof ValidationError) return send(res, 422, { error: "invalid", fields: error.fields }), true;
     if (error instanceof HttpError) return send(res, error.status, { error: error.code, ...error.extra }), true;
+    if (error?.code === "store-unavailable") return send(res, 503, { error: "store-unavailable" }), true;
     if (error instanceof GatewayError) {
       if (error.status === 401) return send(res, 401, { error: "unauthenticated" }, { "www-authenticate": "Bearer" }), true;
       if (error.status >= 500) console.error(error.message);

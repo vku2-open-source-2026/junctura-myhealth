@@ -24,13 +24,13 @@
 
 Dữ liệu sức khỏe của một người nằm rải rác ở trạm y tế, bệnh viện, nhà thuốc, cơ quan bảo hiểm. Người bệnh thường không biết nơi nào đang giữ gì, ai đã xem, và càng không có cách nào nói "không" sau khi đã lỡ đồng ý trên một tờ giấy.
 
-**Junctura MyHealth** là ứng dụng dành cho chính người bệnh trong [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health), Tầng 2 của [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos). Ứng dụng làm ba việc:
+**Junctura MyHealth** là ứng dụng dành cho chính người bệnh trong Gói Y tế [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health), một app ngành ở **Tầng 3** của hệ sinh thái [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos) (Tầng 1). Ứng dụng làm ba việc:
 
 - **Cho phép** — chọn từng nơi, từng loại dữ liệu, từng mục đích, có thời hạn.
 - **Theo dõi** — xem mọi lần có nơi hỏi dữ liệu của bạn, kể cả lần bị chặn và các lần truy cập cấp cứu.
 - **Thu hồi** — đổi ý bằng một lần bấm, có hiệu lực ngay.
 
-MyHealth **không giữ bệnh án**. Đồng thuận và nhật ký truy cập do Junctura (Tầng 1) lưu và bảo vệ bằng nhật ký chuỗi băm; MyHealth chỉ hiển thị và gửi yêu cầu của chính người bệnh. Chỉ phần người bệnh tự khai (liên hệ khẩn cấp, nhóm máu, ghi chú) và mã của những lượt xem họ đánh dấu "không nhận ra" được lưu cục bộ.
+MyHealth **không giữ bệnh án**. Đồng thuận và nhật ký truy cập do Junctura (Tầng 1) lưu và bảo vệ bằng nhật ký chuỗi băm; MyHealth chỉ hiển thị và gửi yêu cầu của chính người bệnh. Chỉ phần người bệnh tự khai (liên hệ khẩn cấp, nhóm máu, ghi chú) và mã của những lượt xem họ đánh dấu "không nhận ra" được lưu thành bản ghi của chính ứng dụng trên Junctura DX-OS; không có cơ sở dữ liệu, tệp dữ liệu hay volume cục bộ.
 
 > Đây là sản phẩm demo cho cuộc thi; dữ liệu là **dữ liệu giả lập**, không có thông tin người thật.
 
@@ -100,24 +100,29 @@ flowchart TB
     SPA["Giao diện<br/>React 19 · health-ui"]
   end
 
-  subgraph MYHEALTH["Junctura MyHealth · Node.js 24"]
+  subgraph MYHEALTH["Junctura MyHealth · Tầng 3 · Node.js 24"]
     API["API người bệnh<br/>OIDC · chỉ vai trò patient"]
     GW["Cổng Junctura<br/>chuyển token của chính người bệnh"]
-    DB[("SQLite<br/>thông tin tự khai")]
+    STORE["Bản ghi của app<br/>myhealth_profile · myhealth_flagged_access"]
   end
 
+  WS["Junctura Workspace · Tầng 2<br/>dùng chung, trung lập ngành"]
   J["Junctura DX-OS · Tầng 1<br/>định danh · đồng thuận · nhật ký truy cập · chuỗi băm"]
   APPS["Clinic · Hospital · Pharmacy · Insurance"]
 
   SPA --> API
-  API --> DB
+  API --> STORE
   API --> GW
   GW -- "/v1/me/consents · /v1/me/data-access" --> J
+  STORE -- "/v2/data · /v2/data-schemas" --> J
   APPS -- "xin dữ liệu" --> J
   SPA -. đăng nhập PKCE .-> J
+  WS -.-> J
 ```
 
-MyHealth không giữ khóa riêng của ứng dụng: mỗi lần gọi Junctura đều mang **chính token của người bệnh đang đăng nhập**, nên Junctura chỉ trả lời về người đó. MyHealth không gọi thẳng ứng dụng khác và không đọc cơ sở dữ liệu của ứng dụng khác.
+MyHealth là app ngành ở **Tầng 3**, không phải Tầng 2. Ba tầng của hệ thống: **Tầng 1** là `junctura-dxos` (lõi); **Tầng 2** là `junctura-workspace` (ứng dụng dùng chung, trung lập ngành, chạy theo gói ngành); **Tầng 3** là Gói Y tế `junctura-health` cùng các app ngành `clinic`, `hospital`, `pharmacy`, `insurance`, `myhealth`.
+
+Với đồng thuận và nhật ký truy cập, mỗi lần gọi Junctura đều mang **chính token của người bệnh đang đăng nhập**, nên Junctura chỉ trả lời về người đó. Với hồ sơ tự khai và dấu "không nhận ra", MyHealth dùng **credential backend của chính ứng dụng** để đọc/ghi bản ghi của app qua `/v2/data`; mỗi bản ghi mang `subject` của người bệnh nên dữ liệu vẫn tách theo từng người. MyHealth không gọi thẳng ứng dụng khác và không đọc cơ sở dữ liệu của ứng dụng khác.
 
 ### Thu hồi đồng thuận có tác dụng thế nào
 
@@ -155,12 +160,12 @@ Danh sách lấy từ [hợp đồng năng lực dùng chung](https://github.com
 | Lớp | Cơ chế |
 | --- | --- |
 | Xác thực | Đăng nhập Junctura (OpenID Connect, PKCE); máy chủ kiểm tra chữ ký RS256, nhà cấp, `azp` và hạn của token. Chỉ tài khoản vai trò `patient` của ứng dụng này vào được; người khác nhận 403 |
-| Cô lập giữa người bệnh | Mỗi lời gọi tới Junctura mang token của chính người đó; không có tham số nào để chọn người khác |
+| Cô lập giữa người bệnh | Đồng thuận và nhật ký mang token của chính người đó; hồ sơ và dấu là bản ghi của app, luôn lọc theo `subject`; không có tham số nào để chọn người khác |
 | Kiểm tra đầu vào | Nơi, mục đích và thời hạn được kiểm tra ở máy chủ trước khi gửi; nội dung không hợp lệ không bao giờ tới Junctura |
 | Không lộ nội dung | Nhật ký truy cập chỉ có ai, khi nào, loại dữ liệu, mục đích, kết quả |
 | Lỗi trung thực | Khi Junctura không trả lời, ứng dụng nói rõ "chưa kết nối được", không hiện danh sách rỗng như thể chưa có ai xem |
-| Dữ liệu cục bộ | Phần tự khai và mã các lượt xem đã đánh dấu, trong SQLite theo `subject` của người đăng nhập |
-| Bí mật | Không có khóa hay mật khẩu nào trong ứng dụng; mật khẩu chỉ nhập trên trang của Junctura |
+| Lưu trữ | Không có SQLite, tệp dữ liệu hay volume. Phần tự khai và mã các lượt xem đã đánh dấu là bản ghi của app trên Junctura DX-OS (`myhealth_profile`, `myhealth_flagged_access`) qua `/v2/data`, schema khai báo lúc khởi động |
+| Bí mật | MyHealth giữ credential backend của chính app để ghi bản ghi của app; token người bệnh chỉ chuyển tiếp, không lưu. Mật khẩu chỉ nhập trên trang của Junctura |
 | Tiêu đề bảo mật | CSP chỉ cho phép chính nó và nhà cấp định danh; `X-Frame-Options: DENY`; không lưu bộ nhớ đệm câu trả lời API |
 
 ## Bắt đầu nhanh
@@ -188,7 +193,7 @@ Mở <http://localhost:5183> và đăng nhập bằng `benhnhan.an` (Nguyễn V�
 docker compose up --build
 ```
 
-Mở <http://localhost:5183>. Compose dựng ảnh từ [`Dockerfile`](Dockerfile) (build nhiều giai đoạn, chạy bằng người dùng không phải root), gắn thư mục junctura-health ở chế độ chỉ đọc và lưu cơ sở dữ liệu trong volume `myhealth-data`. Nếu junctura-health nằm ở nơi khác, đặt `JUNCTURA_HEALTH_DIR` trước khi chạy.
+Mở <http://localhost:5183>. Compose dựng ảnh từ [`Dockerfile`](Dockerfile) (build nhiều giai đoạn, chạy bằng người dùng không phải root), gắn thư mục junctura-health ở chế độ chỉ đọc và dùng mạng của máy để gọi DX-OS tại `127.0.0.1:8080`; không có volume dữ liệu vì mọi bản ghi nằm trên Junctura DX-OS. Nếu junctura-health nằm ở nơi khác, đặt `JUNCTURA_HEALTH_DIR` trước khi chạy.
 
 **Phát triển giao diện.** Chạy `npm run dev:server` (API, cổng 5193) và `npm run dev` (giao diện, cổng 5183, tự chuyển `/api` sang 5193).
 
@@ -200,6 +205,7 @@ Mở <http://localhost:5183>. Compose dựng ảnh từ [`Dockerfile`](Dockerfil
 | `npm run build` | Build giao diện vào `web/dist` |
 | `npm run dev:server` · `npm run dev` | Chạy API và giao diện ở chế độ phát triển |
 | `npm run check` | Kiểm tra header SPDX, tệp giấy phép, không đóng gói thư viện |
+| `npm run check:storage` | Cấm SQLite và ghi tệp dữ liệu trong mã chạy `server/` |
 | `npm run check:reuse` | Kiểm tra tuân thủ REUSE 3.3 (cần `pip install -r requirements-reuse.txt`) |
 | `npm test` · `npm run web:test` | Kiểm thử máy chủ · kiểm thử giao diện |
 
@@ -213,10 +219,10 @@ Máy chủ đọc kết nối từ `.junctura/demo/junctura-myhealth.env` do `de
 | `JUNCTURA_URL` | Địa chỉ Gateway của Junctura DX-OS; thiếu thì đồng thuận và nhật ký trả 503 | từ file demo |
 | `JUNCTURA_ISSUER`, `JUNCTURA_WEB_CLIENT_ID` | Nhà cấp định danh và client đăng nhập (PKCE) của giao diện | từ file demo |
 | `JUNCTURA_ISSUER_INTERNAL` | Địa chỉ dùng để lấy khóa xác thực khi địa chỉ công khai không truy cập được từ nơi chạy MyHealth (ví dụ trong container). Token vẫn được kiểm tra theo địa chỉ công khai | bằng `JUNCTURA_ISSUER` |
-| `MYHEALTH_DB` | File SQLite của phần tự khai; xóa file để bắt đầu lại | `data/myhealth.db` |
+| `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET` | Credential backend của chính app, chỉ dùng cho hai collection `myhealth_*` trên `/v2/data` | từ file demo |
 | `PORT`, `HOST` | Địa chỉ lắng nghe của giao diện và API | `5183`, `127.0.0.1` |
 
-MyHealth **không cần** `JUNCTURA_APP_CLIENT_SECRET`: nó không gọi Junctura bằng danh nghĩa riêng. Mã ứng dụng của các nơi có thể được cho phép đọc từ `junctura-health/.junctura/demo/*.env`; chưa chạy `demo:setup` thì màn hình "Cho phép" báo chưa có gì để chọn thay vì đoán mã.
+MyHealth cần credential backend của chính ứng dụng để lưu hồ sơ và dấu trên Junctura DX-OS; file `demo:setup` đã chứa sẵn. Token người bệnh vẫn là thứ duy nhất dùng cho `/v1/me/*`. Mã ứng dụng của các nơi có thể được cho phép đọc từ `junctura-health/.junctura/demo/*.env`; chưa chạy `demo:setup` thì màn hình "Cho phép" báo chưa có gì để chọn thay vì đoán mã.
 
 ## Trang và API chính
 
@@ -246,7 +252,7 @@ Mọi endpoint (trừ `/api/config`) cần token của tài khoản `patient`.
 | Thành phần | Công nghệ |
 | --- | --- |
 | Máy chủ | Node.js 24, không framework; [`@junctura/health-contracts`](https://www.npmjs.com/package/@junctura/health-contracts) |
-| Lưu trữ | SQLite qua `node:sqlite` (có sẵn trong Node, không thêm thư viện) |
+| Lưu trữ | Junctura DX-OS `/v2/data` qua [`@junctura/server-client`](https://www.npmjs.com/package/@junctura/server-client) (`myhealth_profile`, `myhealth_flagged_access`) |
 | Giao diện | React 19, Vite, TypeScript, [`@junctura/health-ui`](https://www.npmjs.com/package/@junctura/health-ui), `qrcode` (MIT) |
 | Tầng 1 | Junctura DX-OS: định danh, đồng thuận, nhật ký truy cập (gọi qua API, không viết lại) |
 | Đóng gói, CI | npm, Docker, GitHub Actions |
@@ -270,7 +276,7 @@ Thư viện bên thứ ba được khai trong `package.json` và `package-lock.j
 ## Cấu trúc thư mục
 
 ```text
-server/         API, cổng Junctura, danh mục đồng thuận, tổng quan, SQLite
+server/         API, cổng Junctura, danh mục đồng thuận, tổng quan, store DX-OS
 web/            giao diện React (web/src)
 tests/          kiểm thử máy chủ
 scripts/        kiểm tra cú pháp và REUSE
@@ -283,12 +289,13 @@ compose.yaml    chạy MyHealth bằng Docker
 
 ```sh
 npm run check         # header SPDX, giấy phép, không đóng gói thư viện
+npm run check:storage # không SQLite, không ghi tệp dữ liệu trong server/
 npm run check:reuse   # REUSE 3.3
 npm test              # máy chủ: xác thực, cô lập người bệnh, đồng thuận, nhật ký, tự khai, lỗi Junctura
 npm run web:test      # giao diện: đồng thuận, ai đã xem, cấp cứu, thông tin, trang chào
 ```
 
-GitHub Actions chạy cả bốn lệnh ở mỗi Pull Request.
+GitHub Actions chạy các lệnh này ở mỗi Pull Request.
 
 ## Lộ trình
 
