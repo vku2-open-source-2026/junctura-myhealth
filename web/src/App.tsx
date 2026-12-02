@@ -87,7 +87,7 @@ export function App() {
   if (state.kind === "signed-out") {
     const signIn = () => settings && startLogin(settings);
     if (state.message) {
-      return <SignInPage product="MyHealth" subtitle="Đăng nhập bằng tài khoản Junctura của bạn." onSignIn={signIn} onBack={() => navigate("/")} message={state.message}
+      return <SignInPage signInLabel="Đăng nhập" product="MyHealth" subtitle="Đăng nhập bằng tài khoản Junctura của bạn." onSignIn={signIn} onBack={() => navigate("/")} message={state.message}
         note="Mật khẩu chỉ nhập trên trang của Junctura." />;
     }
     return <Landing onSignIn={signIn} />;
