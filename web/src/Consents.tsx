@@ -10,6 +10,8 @@ import { DURATIONS, consentStateLabel, remaining } from "./format";
 import { Remote, useRemote, useSession } from "./session";
 import type { Consent, ConsentOption } from "./types";
 
+const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
+
 export function Consents() {
   const { settings, expire } = useSession();
   const { notify } = useToast();
@@ -25,12 +27,18 @@ export function Consents() {
   const revokeEverything = async () => {
     if (!lockAll) return;
     setBusy(true);
-    const { done, failed } = await runAll(lockAll, item => revokeConsent(settings, item.id));
-    setBusy(false);
-    if (failed.length === 0) notify(`Đã tạm khóa tất cả. ${done.length} đồng thuận đã thu hồi, không nơi nào xem được nữa.`, "ok");
-    else notify(`Đã thu hồi ${done.length}, còn ${failed.length} chưa thu hồi được. Hãy thử lại.`, "danger");
-    setLockAll(null);
-    reload();
+    try {
+      const { done, failed } = await runAll(lockAll, item => revokeConsent(settings, item.id), isUnauthorized);
+      if (failed.length === 0) notify(`Đã tạm khóa tất cả. ${done.length} đồng thuận đã thu hồi, không nơi nào xem được nữa.`, "ok");
+      else notify(`Đã thu hồi ${done.length}, còn ${failed.length} chưa thu hồi được. Hãy thử lại.`, "danger");
+      setLockAll(null);
+      reload();
+    } catch (error) {
+      if (isUnauthorized(error)) return expire();
+      notify("Chưa tạm khóa được. Hãy thử lại.", "danger");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const renew = async (item: Consent, options: ConsentOption[]) => {
@@ -89,10 +97,12 @@ export function Consents() {
               <Section title="Gói cho phép nhanh" description="Chọn theo việc bạn sắp làm. Bạn xem lại từng mục trước khi đồng ý.">
                 <ul className="grid gap-3 sm:grid-cols-2">{BUNDLES.map(item => ({ item, missing: bundleOptions(item, options, active) })).filter(entry => entry.missing.length > 0).map(({ item, missing }) => (
                   <li key={item.id}>
-                    <Card className="flex h-full flex-col gap-3">
-                      <div className="flex items-center gap-2"><ShieldCheck aria-hidden className="size-5 text-brand" /><p className="text-base font-semibold text-ink">{item.title}</p></div>
-                      <p className="flex-1 text-sm text-muted">{item.description}</p>
-                      <Button variant="secondary" aria-label={`Xem gói ${item.title}`} onClick={() => setBundle({ bundle: item, options: missing })}>Xem gói ({missing.length} mục)</Button>
+                    <Card className="h-full [&>div]:h-full">
+                      <div className="flex h-full flex-col gap-3">
+                        <div className="flex items-center gap-2"><ShieldCheck aria-hidden className="size-5 text-brand" /><p className="text-base font-semibold text-ink">{item.title}</p></div>
+                        <p className="flex-1 text-sm text-muted">{item.description}</p>
+                        <Button variant="secondary" aria-label={`Xem gói ${item.title}`} onClick={() => setBundle({ bundle: item, options: missing })}>Xem gói ({missing.length} mục)</Button>
+                      </div>
                     </Card>
                   </li>
                 ))}</ul>
@@ -102,10 +112,12 @@ export function Consents() {
               <Section title="Có thể bạn muốn cho phép" description="Các nơi này chưa được xem dữ liệu nào của bạn. Chỉ cho phép khi bạn thấy cần.">
                 <ul className="grid gap-3 sm:grid-cols-2">{suggestions(options, active).map(option => (
                   <li key={option.id}>
-                    <Card className="flex h-full items-center gap-3">
-                      <PlaceAvatar who={option.consumerName} />
-                      <p className="min-w-0 flex-1 text-base text-ink"><span className="font-semibold">{option.consumerName}</span> xem {option.shares.toLowerCase()}</p>
-                      <Button variant="secondary" aria-label={`Cho phép ${option.consumerName} xem ${option.shares.toLowerCase()}`} onClick={() => { setPreset(option.id); setAdding(true); }}>Cho phép</Button>
+                    <Card className="h-full [&>div]:h-full">
+                      <div className="flex h-full flex-wrap items-center gap-3">
+                        <PlaceAvatar who={option.consumerName} />
+                        <p className="min-w-0 flex-1 text-base text-ink"><span className="font-semibold">{option.consumerName}</span> xem {option.shares.toLowerCase()}</p>
+                        <Button variant="secondary" aria-label={`Cho phép ${option.consumerName} xem ${option.shares.toLowerCase()}`} onClick={() => { setPreset(option.id); setAdding(true); }}>Cho phép</Button>
+                      </div>
                     </Card>
                   </li>
                 ))}</ul>
@@ -156,7 +168,7 @@ function PlaceCard({ who, consents, onRevoke, onRenew, canRenewItem, renewing }:
             <Badge tone={Date.parse(item.expiresAt) - Date.now() <= 14 * 86_400_000 ? "warn" : "ok"}>{remaining(item.expiresAt)}</Badge>
             <div className="flex flex-wrap gap-2">
               {canRenewItem(item) && <Button variant="secondary" loading={renewing === item.id} onClick={() => onRenew(item)} aria-label={`Gia hạn 90 ngày cho ${item.who}, ${item.what}`}>Gia hạn</Button>}
-              <Button variant="danger" onClick={() => onRevoke(item)} aria-label={`Thu hồi đồng thuận của ${item.who}`}>Thu hồi</Button>
+              <Button variant="danger" onClick={() => onRevoke(item)} aria-label={`Thu hồi đồng thuận của ${item.who}, ${item.what}`}>Thu hồi</Button>
             </div>
           </div>
         </li>
@@ -168,13 +180,15 @@ function PlaceCard({ who, consents, onRevoke, onRenew, canRenewItem, renewing }:
 function HistoryRow({ consent }: { consent: Consent }) {
   return (
     <li>
-      <Card className="flex flex-wrap items-center gap-3">
-        <PlaceAvatar who={consent.who} />
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold text-ink">{consent.who}</p>
-          <p className="text-sm text-muted">{consent.what} · {consent.revokedAt ? `Thu hồi ${formatDate(consent.revokedAt)}` : `Hết hạn ${formatDate(consent.expiresAt)}`}</p>
+      <Card>
+        <div className="flex flex-wrap items-center gap-3">
+          <PlaceAvatar who={consent.who} />
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold text-ink">{consent.who}</p>
+            <p className="text-sm text-muted">{consent.what} · {consent.revokedAt ? `Thu hồi ${formatDate(consent.revokedAt)}` : `Hết hạn ${formatDate(consent.expiresAt)}`}</p>
+          </div>
+          <Badge tone={consent.state === "expired" ? "warn" : "neutral"}>{consentStateLabel[consent.state]}</Badge>
         </div>
-        <Badge tone={consent.state === "expired" ? "warn" : "neutral"}>{consentStateLabel[consent.state]}</Badge>
       </Card>
     </li>
   );
@@ -224,7 +238,7 @@ function GrantDialog({ open, initialId, options, onClose, onDone }: { open: bool
     <Dialog open={open} title="Cho phép một nơi xem dữ liệu" onClose={close}
       footer={<><Button variant="secondary" onClick={close}>Huỷ</Button><Button loading={busy} onClick={() => void submit()} disabled={options.length === 0}>Đồng ý cho phép</Button></>}>
       {options.length === 0 ? (
-        <p>Chưa có nơi nào để chọn. Hệ thống demo cần được dựng xong (lệnh <code>npm run demo:setup</code> ở junctura-health) rồi mở lại trang này.</p>
+        <p>Hiện chưa có nơi nào sẵn sàng để kết nối. Hãy thử mở lại sau hoặc liên hệ cơ sở y tế của bạn.</p>
       ) : (
         <div className="space-y-4">
           <SelectField label="Nơi và loại dữ liệu" value={optionId} onChange={event => choose(event.target.value)} placeholder="Chọn…"
@@ -233,8 +247,8 @@ function GrantDialog({ open, initialId, options, onClose, onDone }: { open: bool
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-ink">Để làm gì</legend>
               {option.purposes.map(item => (
-                <label key={item.value} className="flex min-h-11 items-center gap-3 text-base text-ink">
-                  <input type="checkbox" className="size-5" checked={purposes.includes(item.value)} onChange={() => toggle(item.value)} />{item.label}
+                <label key={item.value} className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-ink">
+                  <input type="checkbox" className="size-5 cursor-pointer accent-brand" checked={purposes.includes(item.value)} onChange={() => toggle(item.value)} />{item.label}
                 </label>
               ))}
             </fieldset>
@@ -249,30 +263,55 @@ function GrantDialog({ open, initialId, options, onClose, onDone }: { open: bool
 }
 
 function BundleDialog({ entry, onClose, onDone }: { entry: { bundle: Bundle; options: ConsentOption[] } | null; onClose: () => void; onDone: () => void }) {
-  const { settings } = useSession();
+  const { settings, expire } = useSession();
   const { notify } = useToast();
   const [days, setDays] = useState("30");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<ConsentOption[]>([]);
+  const [hadPartial, setHadPartial] = useState(false);
+
+  useEffect(() => {
+    setDays("30");
+    setError(null);
+    setHadPartial(false);
+    setPending(entry?.options ?? []);
+  }, [entry]);
+
+  const close = () => {
+    if (busy) return;
+    if (hadPartial) onDone();
+    else onClose();
+  };
 
   const submit = async () => {
     if (!entry) return;
+    const targets = pending.length > 0 ? pending : entry.options;
     setBusy(true);
     setError(null);
-    const { done, failed } = await runAll(entry.options, option => grantConsent(settings, { optionId: option.id, purposes: option.purposes.map(item => item.value), days: Number(days) }));
-    setBusy(false);
-    if (failed.length === 0) { notify(`Đã cho phép gói "${entry.bundle.title}" (${done.length} mục).`, "ok"); onDone(); return; }
-    setError(`Đã cho phép ${done.length} mục, còn ${failed.length} mục chưa lưu được. Hãy thử lại.`);
-    if (done.length > 0) onDone();
+    try {
+      const { done, failed } = await runAll(targets, option => grantConsent(settings, { optionId: option.id, purposes: option.purposes.map(item => item.value), days: Number(days) }), isUnauthorized);
+      if (failed.length === 0) { notify(`Đã cho phép gói "${entry.bundle.title}" (${done.length} mục).`, "ok"); onDone(); return; }
+      if (done.length > 0) {
+        setHadPartial(true);
+        setPending(failed);
+      }
+      setError(`Đã cho phép ${done.length} mục, còn ${failed.length} mục chưa lưu được. Hãy thử lại.`);
+    } catch (failure) {
+      if (isUnauthorized(failure)) return expire();
+      setError("Chưa lưu được. Hãy thử lại.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <Dialog open={entry !== null} title={entry ? `Gói: ${entry.bundle.title}` : ""} onClose={onClose}
-      footer={<><Button variant="secondary" onClick={onClose}>Huỷ</Button><Button loading={busy} onClick={() => void submit()}>Đồng ý cho phép</Button></>}>
+    <Dialog open={entry !== null} title={entry ? `Gói: ${entry.bundle.title}` : ""} onClose={close}
+      footer={<><Button variant="secondary" disabled={busy} onClick={close}>Huỷ</Button><Button loading={busy} onClick={() => void submit()}>Đồng ý cho phép</Button></>}>
       {entry && (
         <div className="space-y-4">
           <p>Các nơi dưới đây sẽ được xem đúng những loại dữ liệu này, với mọi mục đích ghi kèm:</p>
-          <ul className="space-y-2">{entry.options.map(option => (
+          <ul className="space-y-2">{(pending.length > 0 ? pending : entry.options).map(option => (
             <li key={option.id} className="text-base text-ink"><span className="font-semibold">{option.consumerName}</span> xem {option.shares.toLowerCase()}<span className="block text-sm text-muted">{option.purposes.map(item => item.label).join(" · ")}</span></li>
           ))}</ul>
           <SelectField label="Trong bao lâu" value={days} onChange={event => setDays(event.target.value)} options={DURATIONS} hint="Hết hạn thì tự dừng. Bạn có thể thu hồi sớm hơn." />

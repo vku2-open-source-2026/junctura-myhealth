@@ -42,6 +42,10 @@ export const text = (label, { min = 1, max = 200, required = true } = {}) => val
   }
   if (typeof value !== "string") throw new RangeError(`${label} phải là chữ.`);
   const result = clean(value);
+  if (result === "") {
+    if (required) throw new RangeError(`${label} không được để trống.`);
+    return "";
+  }
   if (result.length < min) throw new RangeError(required && min <= 1 ? `${label} không được để trống.` : `${label} cần ít nhất ${min} ký tự.`);
   if (result.length > max) throw new RangeError(`${label} tối đa ${max} ký tự.`);
   return result;
@@ -80,7 +84,12 @@ export const pattern = (label, regex, hint, { required = false, normalize = valu
     return undefined;
   }
   if (typeof value !== "string") throw new RangeError(`${label} phải là chữ.`);
-  const result = normalize(clean(value));
+  const cleaned = clean(value);
+  if (cleaned === "") {
+    if (required) throw new RangeError(`${label} không được để trống.`);
+    return "";
+  }
+  const result = normalize(cleaned);
   if (!regex.test(result)) throw new RangeError(`${label} không đúng định dạng (${hint}).`);
   return result;
 };

@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { getOverview } from "./api";
 import { remaining, timeOf, dayHeading, dayKey } from "./format";
 import { ActivityChart, OutcomeBadge, PlaceAvatar } from "./parts";
-import { Link } from "./router";
+import { Link, navigate } from "./router";
 import { Remote, useRemote, useSession } from "./session";
 
 export function Overview() {
@@ -30,12 +30,21 @@ export function Overview() {
             </AlertBanner>
           )}
 
+          {overview.expiringSoon.length > 0 && (
+            <AlertBanner level="notice" title={`${overview.expiringSoon.length} đồng thuận sắp hết hạn trong 14 ngày tới`}
+              action={<Link to="/dong-thuan" className="shrink-0 font-semibold underline">Xem đồng thuận</Link>}>
+              Hết hạn thì nơi đó tự dừng xem dữ liệu. Bạn có thể gia hạn trước ở mục Đồng thuận.
+            </AlertBanner>
+          )}
+
           <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            <Card className="bg-brand/5">
-              <p className="text-sm font-medium text-muted">Đang được phép xem dữ liệu của bạn</p>
-              <p className="mt-1 flex items-baseline gap-2"><span className="text-6xl font-bold tracking-tight text-brand">{overview.parties}</span><span className="text-xl text-ink-2">nơi</span></p>
-              <ul className="mt-4 space-y-2 text-base text-ink">{overview.lines.slice(0, 2).map(line => <li key={line} className="flex gap-2"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" /><span>{line}</span></li>)}</ul>
-              <p className="mt-4 text-sm text-muted">Chỉ đếm từ nhật ký của Junctura. Nội dung hồ sơ không có trong đây.</p>
+            <Card className="overflow-hidden border-brand-line">
+              <div className="-m-5 bg-brand/5 p-5">
+                <p className="text-sm font-medium text-muted">Đang được phép xem dữ liệu của bạn</p>
+                <p className="mt-1 flex items-baseline gap-2"><span className="text-6xl font-bold tracking-tight text-brand">{overview.parties}</span><span className="text-xl text-ink-2">nơi</span></p>
+                <ul className="mt-4 space-y-2 text-base text-ink">{overview.lines.slice(0, 2).map(line => <li key={line} className="flex gap-2"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" /><span>{line}</span></li>)}</ul>
+                <p className="mt-4 text-sm text-muted">Chỉ đếm từ nhật ký của Junctura. Nội dung hồ sơ không có trong đây.</p>
+              </div>
             </Card>
             <Card title="Lượt truy cập 14 ngày qua" actions={<Badge tone="neutral">{overview.accessLast30Days} lượt / 30 ngày</Badge>}>
               <ActivityChart daily={overview.daily} />
@@ -50,14 +59,14 @@ export function Overview() {
           <Section title="Ai đang được xem dữ liệu của bạn" description="Mỗi thẻ là một nơi bạn đã cho phép." count={overview.places.length}
             actions={<Link to="/dong-thuan" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">Quản lý <ArrowRight aria-hidden className="size-4" /></Link>}>
             {overview.places.length === 0 ? (
-              <Card><EmptyState title="Chưa có nơi nào được phép xem" action={<Link to="/dong-thuan"><Button>Cho phép một nơi</Button></Link>}>Khi bạn chưa đồng ý, các nơi khác không xem được dữ liệu của bạn, trừ khi là cấp cứu.</EmptyState></Card>
+              <Card><EmptyState title="Chưa có nơi nào được phép xem" action={<Button onClick={() => navigate("/dong-thuan")}>Cho phép một nơi</Button>}>Khi bạn chưa đồng ý, các nơi khác không xem được dữ liệu của bạn, trừ khi là cấp cứu.</EmptyState></Card>
             ) : (
               <ul className="grid gap-4 sm:grid-cols-2">{overview.places.map(place => (
                 <li key={place.whoAppId ?? place.recipientUnit ?? place.who}>
                   <Card className="h-full">
                     <div className="flex items-center gap-3"><PlaceAvatar who={place.who} large /><p className="text-lg font-semibold text-ink">{place.who}</p></div>
                     <ul className="mt-3 space-y-2">{place.consents.map(item => (
-                      <li key={item.id} className="flex items-start justify-between gap-3 text-base">
+                      <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 text-base">
                         <span><span className="text-ink">{item.what}</span><span className="block text-sm text-muted">{item.purposes.map(purpose => purpose.label).join(" · ")}</span></span>
                         <Badge tone={Date.parse(item.expiresAt) - Date.now() <= 14 * 86_400_000 ? "warn" : "ok"}>{remaining(item.expiresAt)}</Badge>
                       </li>
@@ -73,7 +82,7 @@ export function Overview() {
             <Card>
               {overview.recent.length === 0 ? <EmptyState title="Chưa có lần truy cập nào">Khi có nơi hỏi dữ liệu của bạn, bạn sẽ thấy ở đây.</EmptyState> : (
                 <ul className="divide-y divide-line">{overview.recent.map(entry => (
-                  <li key={entry.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <li key={entry.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <PlaceAvatar who={entry.who} />
                     <div className="min-w-0 flex-1">
                       <p className="text-base font-medium text-ink">{entry.who} {entry.outcome === "blocked" ? "xin xem" : "xem"} {entry.what.toLowerCase()}</p>

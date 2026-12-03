@@ -35,12 +35,15 @@ export const renewalOption = (consent: Consent, options: ConsentOption[]) => opt
 export const canRenew = (consent: Consent, now: Date = new Date()) =>
   consent.state === "active" && Date.parse(consent.expiresAt) - now.getTime() <= RENEW_WITHIN_DAYS * 86_400_000;
 
-/** Runs `step` for every item one after another and keeps going when one fails. */
-export async function runAll<T>(items: T[], step: (item: T) => Promise<unknown>): Promise<{ done: T[]; failed: T[] }> {
+/** Runs `step` for every item one after another and keeps going when one fails unless `shouldStop` returns true. */
+export async function runAll<T>(items: T[], step: (item: T) => Promise<unknown>, shouldStop?: (error: unknown) => boolean): Promise<{ done: T[]; failed: T[] }> {
   const done: T[] = [];
   const failed: T[] = [];
   for (const item of items) {
-    try { await step(item); done.push(item); } catch { failed.push(item); }
+    try { await step(item); done.push(item); } catch (error) {
+      if (shouldStop?.(error)) throw error;
+      failed.push(item);
+    }
   }
   return { done, failed };
 }

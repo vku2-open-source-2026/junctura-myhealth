@@ -3,7 +3,7 @@
 import { AlertBanner, Badge, Card, EmptyState, PageHeader, formatDateTime } from "@junctura/health-ui";
 import { getEmergency } from "./api";
 import { reviewLabel } from "./format";
-import { PlaceAvatar } from "./parts";
+import { OutcomeBadge, PlaceAvatar } from "./parts";
 import { Remote, useRemote, useSession } from "./session";
 import type { Review } from "./types";
 
@@ -42,10 +42,13 @@ export function Emergency() {
                     <PlaceAvatar who={entry.who} large />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="text-lg font-semibold text-ink">{entry.who}</p>
-                      <p className="text-base text-ink-2">Xem {entry.what.toLowerCase()} · {entry.purposeLabel}</p>
+                      <p className="text-base text-ink-2">{entry.outcome === "blocked" ? "Xin xem" : "Xem"} {entry.what.toLowerCase()} · {entry.purposeLabel}</p>
                       <p className="text-sm text-muted">{formatDateTime(entry.at)}</p>
                     </div>
-                    <Badge tone={tone(entry.review)}>{reviewLabel(entry.review)}</Badge>
+                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                      <Badge tone={tone(entry.review)}>{reviewLabel(entry.review)}</Badge>
+                      <OutcomeBadge outcome={entry.outcome} />
+                    </div>
                   </div>
                 </Card>
               </li>

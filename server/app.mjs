@@ -221,7 +221,9 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       if (url.pathname === "/healthz") return send(res, 200, { status: "ok" });
       if (url.pathname.startsWith("/api/")) return await api(req, res, url);
       if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "method-not-allowed" }, { allow: "GET, HEAD" });
-      return serveStatic(res, decodeURIComponent(url.pathname));
+      let pathname;
+      try { pathname = decodeURIComponent(url.pathname); } catch { return send(res, 400, { error: "bad-request" }); }
+      return serveStatic(res, pathname);
     } catch (error) {
       console.error(error);
       if (!res.headersSent) send(res, 500, { error: "internal-error" });
