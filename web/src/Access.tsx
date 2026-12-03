@@ -37,11 +37,12 @@ export function Access() {
   };
 
   const download = () => {
+    const url = URL.createObjectURL(new Blob([accessCsv(shown)], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([accessCsv(shown)], { type: "text/csv;charset=utf-8" }));
+    link.href = url;
     link.download = `nhat-ky-truy-cap-${dayKey(new Date())}.csv`;
     link.click();
-    URL.revokeObjectURL(link.href);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -62,28 +63,33 @@ export function Access() {
           ]} />
           {data.truncated && <AlertBanner level="info" title="Chỉ hiện 200 lần gần nhất">Nhật ký đầy đủ nằm ở Junctura.</AlertBanner>}
           {groups.length === 0 ? (
-            <Card><EmptyState title="Không có lần truy cập nào">Trong khoảng thời gian này không có ai xem dữ liệu của bạn.</EmptyState></Card>
+            <Card>
+              <EmptyState title="Không có lần truy cập nào"
+                action={entries.length > 0 && (who !== "" || days !== "0") ? <Button variant="secondary" onClick={() => { setWho(""); setDays("0"); }}>Xem tất cả</Button> : undefined}>
+                {entries.length > 0 && (who !== "" || days !== "0") ? "Không có lần truy cập nào khớp bộ lọc đang chọn." : "Trong khoảng thời gian này không có ai xem dữ liệu của bạn."}
+              </EmptyState>
+            </Card>
           ) : groups.map(group => (
             <Section key={group.day} title={dayHeading(group.day)} count={group.items.length}>
               <Card>
                 <ul className="divide-y divide-line">{group.items.map(entry => (
                   <li key={entry.id} className="py-3 first:pt-0 last:pb-0">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <PlaceAvatar who={entry.who} />
                       <div className="min-w-0 flex-1">
                         <p className="text-base font-medium text-ink">{`${entry.who} ${entry.outcome === "blocked" ? "xin xem" : "xem"} ${entry.what.toLowerCase()}`}</p>
                         <p className="text-sm text-muted">{timeOf(entry.at)} · {entry.purposeLabel}</p>
                       </div>
-                      <div className="flex flex-col items-end gap-1">{entry.flagged && <Badge tone="warn">Đã đánh dấu</Badge>}{entry.emergency && <Badge tone="danger">Cấp cứu</Badge>}<OutcomeBadge outcome={entry.outcome} /></div>
+                      <div className="flex flex-wrap items-center gap-1 sm:flex-col sm:items-end">{entry.flagged && <Badge tone="warn">Đã đánh dấu</Badge>}{entry.emergency && <Badge tone="danger">Cấp cứu</Badge>}<OutcomeBadge outcome={entry.outcome} /></div>
                     </div>
                     {entry.flagged ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 pl-14 text-sm text-ink">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink sm:pl-13">
                         <span>Bạn không nhận ra lần xem này. Nếu không muốn {entry.who} xem nữa, hãy thu hồi đồng thuận.</span>
                         <Link to="/dong-thuan" className="font-semibold text-brand underline">Mở Đồng thuận</Link>
                         <Button variant="secondary" loading={marking === entry.id} onClick={() => void mark(entry.id, false)} aria-label={`Bỏ đánh dấu lần xem của ${entry.who} lúc ${timeOf(entry.at)}`}>Bỏ đánh dấu</Button>
                       </div>
                     ) : entry.outcome !== "blocked" && (
-                      <div className="mt-1 pl-14">
+                      <div className="mt-1 sm:pl-13">
                         <Button variant="secondary" loading={marking === entry.id} onClick={() => void mark(entry.id, true)} aria-label={`Tôi không nhận ra lần xem của ${entry.who} lúc ${timeOf(entry.at)}`}>Tôi không nhận ra lần này</Button>
                       </div>
                     )}

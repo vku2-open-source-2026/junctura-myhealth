@@ -82,12 +82,20 @@ export function App() {
   if (state.kind === "loading") return <div className="mx-auto max-w-3xl p-8"><Skeleton lines={4} /></div>;
   if (state.kind === "error") return <div className="mx-auto max-w-xl p-8"><ErrorState onRetry={() => location.reload()}>Không kết nối được máy chủ MyHealth hoặc Junctura. Thử lại sau.</ErrorState></div>;
   if (state.kind === "forbidden") {
-    return <div className="mx-auto max-w-xl space-y-4 p-8"><PermissionState>Tài khoản này không phải tài khoản người bệnh nên không dùng được MyHealth.</PermissionState><Button variant="secondary" onClick={signOut}>Đăng xuất</Button></div>;
+    return (
+      <div className="mx-auto flex max-w-xl flex-col items-center gap-4 p-8">
+        <PermissionState>Tài khoản này không phải tài khoản người bệnh nên không dùng được MyHealth.</PermissionState>
+        <Button variant="secondary" onClick={signOut}>Đăng xuất</Button>
+      </div>
+    );
   }
   if (state.kind === "signed-out") {
-    const signIn = () => settings && startLogin(settings);
+    const signIn = () => {
+      if (!settings) return;
+      startLogin(settings).catch(() => setState({ kind: "signed-out", message: "Không bắt đầu được quá trình đăng nhập. Hãy thử lại." }));
+    };
     if (state.message) {
-      return <SignInPage signInLabel="Đăng nhập" product="MyHealth" subtitle="Đăng nhập bằng tài khoản Junctura của bạn." onSignIn={signIn} onBack={() => navigate("/")} message={state.message}
+      return <SignInPage signInLabel="Đăng nhập" product="MyHealth" subtitle="Đăng nhập bằng tài khoản Junctura của bạn." onSignIn={signIn} onBack={() => { setState({ kind: "signed-out" }); navigate("/"); }} message={state.message}
         note="Mật khẩu chỉ nhập trên trang của Junctura." />;
     }
     return <Landing onSignIn={signIn} />;
@@ -103,7 +111,7 @@ export function App() {
   else page = <NotFound />;
 
   return (
-    <SessionProvider value={{ settings: settings!, me: state.me, expire }}>
+    <SessionProvider value={{ settings: settings!, me: state.me, expire, signOut }}>
       <AppShell product="MyHealth" nav={NAV} current={currentNav(path)} onNavigate={navigate}
         status={<Badge tone="neutral">Bản demo · dữ liệu giả lập</Badge>}
         user={{ name: state.me.displayName, role: "Người bệnh" }} onSignOut={signOut}>

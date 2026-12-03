@@ -37,6 +37,7 @@ export const OutcomeBadge = ({ outcome }: { outcome: Outcome }) => (
  * alternative, so the chart never relies on colour alone.
  */
 export function ActivityChart({ daily }: { daily: DayCount[] }) {
+  if (daily.length === 0) return <p className="py-10 text-center text-sm text-muted">Chưa có dữ liệu truy cập để hiển thị.</p>;
   const max = Math.max(1, ...daily.map(day => day.count));
   const total = daily.reduce((sum, day) => sum + day.count, 0);
   const blocked = daily.reduce((sum, day) => sum + day.blocked, 0);
@@ -56,7 +57,7 @@ export function ActivityChart({ daily }: { daily: DayCount[] }) {
         })}
       </div>
       <div aria-hidden className="flex gap-1.5 text-center text-xs text-muted">
-        {daily.map((day, index) => <span key={day.date} className="flex-1">{index % 2 === daily.length % 2 ? day.date.slice(8) : ""}</span>)}
+        {daily.map((day, index) => <span key={day.date} className="flex-1">{index % 2 === (daily.length - 1) % 2 ? day.date.slice(8) : ""}</span>)}
       </div>
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-sm bg-brand" />Đã xem</span>

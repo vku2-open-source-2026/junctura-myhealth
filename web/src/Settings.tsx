@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Card, PageHeader, TextSizeSelector, ThemeToggle } from "@junctura/health-ui";
+import { Button, Card, PageHeader, TextSizeSelector, ThemeToggle } from "@junctura/health-ui";
+import { LogOut } from "lucide-react";
 import { useSession } from "./session";
 
 export function Settings() {
-  const { me } = useSession();
+  const { me, signOut } = useSession();
   return (
     <div className="space-y-5">
       <PageHeader title="Cài đặt" description="Cách hiển thị và những gì ứng dụng này lưu về bạn." />
@@ -21,6 +22,11 @@ export function Settings() {
             <div><dt className="text-sm text-muted">Họ tên</dt><dd className="font-medium text-ink">{me.displayName}</dd></div>
             <div><dt className="text-sm text-muted">Tên đăng nhập</dt><dd className="text-ink-2">{me.username}</dd></div>
           </dl>
+          {signOut && (
+            <div className="mt-4 border-t border-line pt-4">
+              <Button variant="secondary" icon={<LogOut aria-hidden className="size-4" />} onClick={signOut}>Đăng xuất</Button>
+            </div>
+          )}
         </Card>
         <Card title="Ứng dụng này lưu gì về bạn" className="lg:col-span-2">
           <ul className="list-disc space-y-2 pl-5 text-base text-ink-2">
