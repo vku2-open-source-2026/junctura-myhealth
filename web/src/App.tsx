@@ -106,7 +106,7 @@ export function App() {
   else if (path === "/dong-thuan") page = <Consents />;
   else if (path === "/ai-da-xem") page = <Access />;
   else if (path === "/cap-cuu") page = <Emergency />;
-  else if (path === "/thong-tin") page = <Profile />;
+  else if (path === "/thong-tin") page = <Profile provenance={config?.provenance} />;
   else if (path === "/cai-dat") page = <Settings />;
   else page = <NotFound />;
 

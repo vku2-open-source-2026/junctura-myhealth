@@ -102,17 +102,17 @@ export function fakeRecordClient({ pageSize = 100 } = {}) {
       return reply(201, { id: record.id, collection: name, data: record.data });
     }
     if (method === "GET") {
-      let items = collectionOf(name).map(record => record.data);
+      let items = collectionOf(name);
       for (const [key, condition] of url.searchParams) {
         const match = /^where\[(.+)\]$/.exec(key);
         if (!match || !condition.startsWith("eq:")) continue;
         const value = JSON.parse(condition.slice(3));
-        items = items.filter(item => item[match[1]] === value);
+        items = items.filter(item => item.data[match[1]] === value);
       }
       const start = Number(url.searchParams.get("cursor") ?? 0);
       const page = items.slice(start, start + pageSize);
       const next = start + pageSize < items.length ? String(start + pageSize) : null;
-      return reply(200, { items: page.map((data, index) => ({ id: `record-${start + index + 1}`, collection: name, data })), nextCursor: next });
+      return reply(200, { items: page.map(record => ({ ...record, collection: name })), nextCursor: next });
     }
     return reply(405, { error: "method_not_allowed" });
   };

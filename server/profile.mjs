@@ -42,14 +42,15 @@ const FLAGGED_SCHEMA = Object.freeze({
   sensitive: [],
 });
 
-const emptyProfile = { contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null };
-const shape = data => (data
+const emptyProfile = { contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null, recordId: null };
+const shape = (data, id) => (data
   ? {
     contactName: data.contactName ?? "",
     contactPhone: data.contactPhone ?? "",
     bloodType: data.bloodType ?? "",
     note: data.note ?? "",
     updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : null,
+    recordId: typeof id === "string" && id ? id : null,
   }
   : { ...emptyProfile });
 
@@ -86,7 +87,7 @@ export function createProfileStore({ client }) {
         latest = record;
         latestTime = time;
       }
-      return shape(latest);
+      return shape(latest, latest?.id);
     },
 
     async save(subject, value, now = new Date()) {
@@ -98,8 +99,8 @@ export function createProfileStore({ client }) {
         note: value.note ?? "",
         updatedAt: now.toISOString(),
       };
-      await appendRecord(client, PROFILE_COLLECTION, entry);
-      return shape(entry);
+      const record = await appendRecord(client, PROFILE_COLLECTION, entry);
+      return shape(entry, record?.id);
     },
 
     /** Access-log lines the person marked "I do not recognise this". Only the line's id is kept, never what it was about. */

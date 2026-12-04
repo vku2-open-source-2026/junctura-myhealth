@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-export interface PublicConfig { issuer: string; clientId: string }
+export interface PublicConfig {
+  issuer: string;
+  clientId: string;
+  provenance: { consoleUrl: string; ownerAppId: string } | null;
+}
 export interface Me { username: string; displayName: string; role: string; patientCode: string | null }
 
 export interface Purpose { value: string; label: string }
@@ -40,5 +44,5 @@ export interface Overview {
   lastAccess: AccessEntry | null; expiringSoon: Consent[]; places: Place[]; daily: DayCount[]; recent: AccessEntry[]; lines: string[]; month: MonthSummary; flagged: number;
 }
 
-export interface Profile { contactName: string; contactPhone: string; bloodType: string; note: string; updatedAt: string | null; patientCode: string | null }
+export interface Profile { contactName: string; contactPhone: string; bloodType: string; note: string; updatedAt: string | null; patientCode: string | null; recordId: string | null }
 export type ProfileInput = Pick<Profile, "contactName" | "contactPhone" | "bloodType" | "note">;
