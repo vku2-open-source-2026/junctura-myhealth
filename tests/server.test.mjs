@@ -2,17 +2,35 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APP_IDS, accessLine, appAccessLine, fakeGateway, fakeRecordClient, startApp } from "./helpers.mjs";
+import { createApp } from "../server/app.mjs";
+import { loadConfig } from "../server/config.mjs";
+import { PROFILE_COLLECTION, createProfileStore } from "../server/profile.mjs";
+import { APP_IDS, ISSUER, NOW, PATIENTS, accessLine, appAccessLine, fakeGateway, fakeRecordClient, startApp } from "./helpers.mjs";
 
 const HOSPITAL_ALLERGY = "junctura-hospital:allergy-list";
 
-test("the public config only carries the issuer and the web client id", async () => {
-  const app = await startApp();
-  try {
-    const answer = await app.call("/api/config");
-    assert.equal(answer.status, 200);
-    assert.deepEqual(Object.keys(answer.body).sort(), ["clientId", "issuer"]);
-  } finally { await app.close(); }
+test("the public config carries the issuer, web client id and optional provenance settings", async () => {
+  const issuer = "https://id.example.test";
+  const clientId = "health-myhealth-web";
+  const consoleUrl = "https://console.example.test";
+  const ownerAppId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  for (const provenance of [null, { consoleUrl, ownerAppId }]) {
+    const config = loadConfig({ env: {
+      JUNCTURA_MYHEALTH_ENV: "/nonexistent.env",
+      JUNCTURA_ISSUER: issuer,
+      JUNCTURA_WEB_CLIENT_ID: clientId,
+      JUNCTURA_CONSOLE_URL: provenance?.consoleUrl,
+      JUNCTURA_APP_ID: provenance?.ownerAppId,
+    } });
+    let status;
+    let body;
+    await createApp({ config })({ method: "GET", url: "/api/config" }, {
+      writeHead: value => { status = value; },
+      end: value => { body = JSON.parse(value); },
+    });
+    assert.equal(status, 200);
+    assert.deepEqual(body, { issuer, clientId, provenance });
+  }
 });
 
 test("every private route refuses a missing token, and accounts that are not patients", async () => {
@@ -149,19 +167,45 @@ test("the overview counts only what Junctura reports", async () => {
 });
 
 test("self-declared profile is saved per patient and checked", async () => {
-  const app = await startApp();
-  const an = app.signer.sign();
-  const binh = app.signer.sign({ preferred_username: "benhnhan.binh" });
-  try {
-    assert.equal((await app.call("/api/profile", { token: an })).body.bloodType, "");
-    const saved = await app.call("/api/profile", { token: an, method: "PUT", body: { contactName: "Nguyễn Thị Lan", contactPhone: "0901 234 567", bloodType: "O+", note: "Dị ứng hải sản" } });
-    assert.equal(saved.status, 200);
-    assert.equal(saved.body.contactPhone, "0901234567");
-    assert.equal(saved.body.patientCode, "P0001");
-    assert.equal((await app.call("/api/profile", { token: binh })).body.contactName, "");
-    assert.equal((await app.call("/api/profile", { token: an, method: "PUT", body: { bloodType: "Z" } })).status, 422);
-    assert.equal((await app.call("/api/profile", { token: an, method: "PUT", body: { contactPhone: "abc" } })).status, 422);
-  } finally { await app.close(); }
+  const client = fakeRecordClient();
+  const profiles = createProfileStore({ client });
+  const handle = createApp({
+    config: { issuer: ISSUER },
+    patients: PATIENTS,
+    verifier: async username => ({ preferred_username: username }),
+    profiles,
+    now: () => NOW,
+  });
+  const call = async (username, input) => {
+    let status;
+    let body;
+    await handle({
+      method: input ? "PUT" : "GET",
+      url: "/api/profile",
+      headers: { authorization: `Bearer ${username}`, "content-type": "application/json" },
+      *[Symbol.iterator]() { if (input) yield Buffer.from(JSON.stringify(input)); },
+    }, {
+      writeHead: value => { status = value; },
+      end: value => { body = JSON.parse(value); },
+    });
+    return { status, body };
+  };
+  const an = "benhnhan.an";
+  const empty = await call(an);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.bloodType, "");
+  assert.equal(empty.body.recordId, null);
+  const saved = await call(an, { contactName: "Nguyễn Thị Lan", contactPhone: "0901 234 567", bloodType: "O+", note: "Dị ứng hải sản" });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.contactPhone, "0901234567");
+  assert.equal(saved.body.patientCode, "P0001");
+  assert.equal(saved.body.recordId, client.records.get(PROFILE_COLLECTION)[0].id);
+  assert.deepEqual(await call(an), saved);
+  const other = await call("benhnhan.binh");
+  assert.equal(other.body.contactName, "");
+  assert.equal(other.body.recordId, null);
+  assert.equal((await call(an, { bloodType: "Z" })).status, 422);
+  assert.equal((await call(an, { contactPhone: "abc" })).status, 422);
 });
 
 test("when Junctura is unreachable the patient is told, not shown an empty list", async () => {

@@ -218,6 +218,8 @@ Máy chủ đọc kết nối từ `.junctura/demo/junctura-myhealth.env` do `de
 | `JUNCTURA_HEALTH_DIR` | Vị trí repo junctura-health (tài khoản demo, mã ứng dụng) | `../junctura-health` |
 | `JUNCTURA_URL` | Địa chỉ Gateway của Junctura DX-OS; thiếu thì đồng thuận và nhật ký trả 503 | từ file demo |
 | `JUNCTURA_ISSUER`, `JUNCTURA_WEB_CLIENT_ID` | Nhà cấp định danh và client đăng nhập (PKCE) của giao diện | từ file demo |
+| `JUNCTURA_CONSOLE_URL` | Địa chỉ HTTP(S) công khai của console Junctura để mở màn nguồn gốc | không đặt |
+| `JUNCTURA_APP_ID` | UUID của ứng dụng MyHealth trong Junctura | không đặt |
 | `JUNCTURA_ISSUER_INTERNAL` | Địa chỉ dùng để lấy khóa xác thực khi địa chỉ công khai không truy cập được từ nơi chạy MyHealth (ví dụ trong container). Token vẫn được kiểm tra theo địa chỉ công khai | bằng `JUNCTURA_ISSUER` |
 | `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET` | Credential backend của chính app, chỉ dùng cho hai collection `myhealth_*` trên `/v2/data` | từ file demo |
 | `PORT`, `HOST` | Địa chỉ lắng nghe của giao diện và API | `5183`, `127.0.0.1` |
@@ -237,7 +239,7 @@ MyHealth cần credential backend của chính ứng dụng để lưu hồ sơ 
 
 | Endpoint | Mô tả |
 | --- | --- |
-| `GET /api/config` | Nhà cấp định danh và client đăng nhập (công khai) |
+| `GET /api/config` | Nhà cấp định danh, client đăng nhập và cấu hình nguồn gốc (công khai) |
 | `GET /api/me`, `GET /api/overview` | Người đang đăng nhập; số liệu tổng quan (nơi đang được xem, 14 ngày, gần đây) |
 | `GET /api/options` | Những gì có thể cho phép (từ hợp đồng) |
 | `GET/POST /api/consents`, `POST /api/consents/{id}/revoke` | Danh sách, cấp, thu hồi (chuyển tới Junctura `/v1/me/consents`) |

@@ -49,7 +49,7 @@ export async function listRecords(client, collection, { where } = {}) {
         seen.add(item.id);
         records.push({ ...item.data, id: item.id });
       } else {
-        records.push({ ...item.data });
+        records.push({ ...item.data, id: null });
       }
     }
     cursor = typeof body?.nextCursor === "string" && body.nextCursor ? body.nextCursor : undefined;
@@ -61,14 +61,13 @@ export async function listRecords(client, collection, { where } = {}) {
   return records;
 }
 
-/** Appends one record body with a fresh UUID Idempotency-Key, as the v2 store expects. */
+/** Appends one record body with a fresh UUID Idempotency-Key and returns the store response. */
 export async function appendRecord(client, collection, data) {
-  const body = await requestJson(client, collectionPath(collection), {
+  return requestJson(client, collectionPath(collection), {
     method: "POST",
     json: { data },
     idempotencyKey: randomUUID(),
   });
-  return body?.data ?? data;
 }
 
 /** Declares or replaces the calling app's collection schema at startup. */

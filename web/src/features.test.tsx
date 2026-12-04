@@ -286,7 +286,9 @@ describe("overview", () => {
 });
 
 describe("my information", () => {
-  const profile = { contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null, patientCode: "P0001" };
+  const profile = { contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null, patientCode: "P0001", recordId: null };
+  const provenance = { consoleUrl: "https://console.example.test/", ownerAppId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+
   it("shows the code to hand to a clinic and saves what the person wrote", async () => {
     vi.mocked(getProfile).mockResolvedValue(profile);
     vi.mocked(saveProfile).mockResolvedValue({ ...profile, contactName: "Lan", updatedAt: "2026-11-20T10:00:00.000Z" });
@@ -296,6 +298,29 @@ describe("my information", () => {
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(vi.mocked(saveProfile)).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ contactName: "Lan" })));
   });
+
+  it("links to the core profile record and follows the id returned by a save", async () => {
+    vi.mocked(getProfile).mockResolvedValue({ ...profile, recordId: "core-profile/1" });
+    vi.mocked(saveProfile).mockResolvedValue({ ...profile, recordId: "core-profile/2", updatedAt: "2026-11-20T10:00:00.000Z" });
+    wrap(<Profile provenance={provenance} />);
+    const link = await screen.findByRole("link", { name: "Xem nguồn gốc của core-profile/1" });
+    expect(link.getAttribute("href")).toBe("https://console.example.test/#/lineage?ownerAppId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&collection=myhealth_profile&id=core-profile%2F1");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect((await screen.findByRole("link", { name: "Xem nguồn gốc của core-profile/2" })).getAttribute("href")).toContain("&id=core-profile%2F2");
+  });
+
+  it.each([
+    { provenance: { ...provenance, consoleUrl: "" }, recordId: "core-profile/1" },
+    { provenance: { ...provenance, ownerAppId: "" }, recordId: "core-profile/1" },
+    { provenance: null, recordId: "core-profile/1" },
+    { provenance, recordId: null },
+  ])("hides the provenance link with incomplete settings or no saved record (%#)", async ({ provenance, recordId }) => {
+    vi.mocked(getProfile).mockResolvedValue({ ...profile, recordId });
+    wrap(<Profile provenance={provenance} />);
+    await screen.findByRole("button", { name: "Lưu" });
+    expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
+  });
+
   it("shows the server's field messages", async () => {
     vi.mocked(getProfile).mockResolvedValue(profile);
     vi.mocked(saveProfile).mockRejectedValue(new ApiError(422, "x", { error: "invalid", fields: { contactPhone: "Số điện thoại không đúng định dạng." } }));

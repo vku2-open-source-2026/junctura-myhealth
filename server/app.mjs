@@ -184,7 +184,7 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
   async function api(req, res, url) {
     if (url.pathname === "/api/config") {
       if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "method-not-allowed" }, { allow: "GET, HEAD" });
-      return send(res, 200, { issuer: config.issuer, clientId: config.webClientId });
+      return send(res, 200, { issuer: config.issuer, clientId: config.webClientId, provenance: config.provenance ?? null });
     }
     let session;
     try {

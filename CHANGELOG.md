@@ -9,6 +9,10 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Link saved profiles to their core records using optional Junctura console and app settings.
+
 ## [0.2.1] - 2026-12-01
 
 ### Changed

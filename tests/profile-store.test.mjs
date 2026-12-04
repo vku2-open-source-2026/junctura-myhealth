@@ -26,6 +26,7 @@ test("a saved profile is an app record with a fresh Idempotency-Key and survives
   await store.ready();
   const saved = await store.save("s-an", { contactName: "Nguyễn Thị Lan", contactPhone: "0901234567", bloodType: "O+", note: "Dị ứng hải sản" }, NOW);
   assert.equal(saved.contactName, "Nguyễn Thị Lan");
+  assert.equal(saved.recordId, client.records.get(PROFILE_COLLECTION)[0].id);
   const append = client.calls.find(call => call.method === "POST");
   assert.equal(append.path, "/v2/data/myhealth_profile");
   assert.deepEqual(append.json, { data: {
@@ -36,7 +37,10 @@ test("a saved profile is an app record with a fresh Idempotency-Key and survives
   const restarted = createProfileStore({ client });
   const profile = await restarted.get("s-an");
   assert.equal(profile.note, "Dị ứng hải sản");
-  assert.equal((await restarted.get("s-binh")).contactName, "");
+  assert.equal(profile.recordId, saved.recordId);
+  assert.deepEqual(await restarted.get("s-binh"), {
+    contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null, recordId: null,
+  });
 });
 
 test("the newest profile record wins, still per patient", async () => {
@@ -45,8 +49,13 @@ test("the newest profile record wins, still per patient", async () => {
   await store.save("s-an", { contactName: "Cũ" }, new Date("2026-11-01T00:00:00.000Z"));
   await store.save("s-an", { contactName: "Mới" }, new Date("2026-11-02T00:00:00.000Z"));
   await store.save("s-binh", { contactName: "Bình" }, new Date("2026-11-03T00:00:00.000Z"));
-  assert.equal((await store.get("s-an")).contactName, "Mới");
-  assert.equal((await store.get("s-binh")).contactName, "Bình");
+  const [, latestAn, latestBinh] = client.records.get(PROFILE_COLLECTION);
+  const an = await store.get("s-an");
+  const binh = await store.get("s-binh");
+  assert.equal(an.contactName, "Mới");
+  assert.equal(an.recordId, latestAn.id);
+  assert.equal(binh.contactName, "Bình");
+  assert.equal(binh.recordId, latestBinh.id);
 });
 
 test("marks are stored per patient and an older bare uuid mark still counts", async () => {

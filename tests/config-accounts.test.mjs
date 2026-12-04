@@ -34,6 +34,20 @@ test("config requires the Junctura issuer and web client", () => {
   assert.throws(() => loadConfig({ env: { JUNCTURA_MYHEALTH_ENV: "/nonexistent.env" } }), /JUNCTURA_ISSUER/);
 });
 
+test("config exposes provenance only when both public settings are present", () => {
+  const env = {
+    JUNCTURA_MYHEALTH_ENV: "/nonexistent.env",
+    JUNCTURA_ISSUER: "https://id.example.test",
+    JUNCTURA_WEB_CLIENT_ID: "health-myhealth-web",
+  };
+  const consoleUrl = "https://console.example.test";
+  const ownerAppId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  assert.equal(loadConfig({ env }).provenance, null);
+  assert.equal(loadConfig({ env: { ...env, JUNCTURA_CONSOLE_URL: consoleUrl } }).provenance, null);
+  assert.equal(loadConfig({ env: { ...env, JUNCTURA_APP_ID: ownerAppId } }).provenance, null);
+  assert.deepEqual(loadConfig({ env: { ...env, JUNCTURA_CONSOLE_URL: consoleUrl, JUNCTURA_APP_ID: ownerAppId } }).provenance, { consoleUrl, ownerAppId });
+});
+
 test("config reads the demo credentials file, lets the environment win, and loads the app backend credential", () => {
   const dir = mkdtempSync(join(tmpdir(), "myhealth-env-"));
   const file = join(dir, "m.env");
