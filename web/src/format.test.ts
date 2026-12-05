@@ -52,11 +52,12 @@ describe("access log as CSV", () => {
   });
 
   it("writes one row per look, newest first, in Vietnam time, after a byte order mark", () => {
-    const csv = accessCsv([entry({ id: "old", at: "2026-11-10T03:00:00.000Z" }), entry()]);
-    expect(csv.startsWith("\uFEFFThời gian,Nơi xem,Loại dữ liệu,Mục đích,Kết quả,Cấp cứu,Rà soát cấp cứu\r\n")).toBe(true);
+    const csv = accessCsv([entry({ id: "old", at: "2026-11-10T03:00:00.000Z", flagged: false }), entry({ flagged: true })]);
+    expect(csv.startsWith("\uFEFFThời gian,Nơi xem,Loại dữ liệu,Mục đích,Kết quả,Cấp cứu,Rà soát cấp cứu,Đã đánh dấu\r\n")).toBe(true);
     const lines = csv.trim().split("\r\n");
-    expect(lines[1]).toBe("20/11/2026 01:30,Bệnh viện Đà Nẵng,Danh sách dị ứng,Để điều trị,Đã xem,Không,");
+    expect(lines[1]).toBe("20/11/2026 01:30,Bệnh viện Đà Nẵng,Danh sách dị ứng,Để điều trị,Đã xem,Không,,Có");
     expect(lines[2].startsWith("10/11/2026 10:00,")).toBe(true);
+    expect(lines[2].endsWith(",,Không")).toBe(true);
   });
   it("marks an emergency look with its review state, and a blocked look as blocked", () => {
     const csv = accessCsv([entry({ emergency: true, review: "unjustified", outcome: "blocked" })]);

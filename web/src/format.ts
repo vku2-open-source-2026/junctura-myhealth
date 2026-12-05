@@ -75,9 +75,10 @@ const dateTimeOf = (iso: string) => `${dayKey(iso).split("-").reverse().join("/"
  * (who, when, kind of data, purpose, outcome) and never the content that was read.
  */
 export function accessCsv(entries: AccessEntry[]): string {
-  const head = ["Thời gian", "Nơi xem", "Loại dữ liệu", "Mục đích", "Kết quả", "Cấp cứu", "Rà soát cấp cứu"];
+  const head = ["Thời gian", "Nơi xem", "Loại dữ liệu", "Mục đích", "Kết quả", "Cấp cứu", "Rà soát cấp cứu", "Đã đánh dấu"];
   const rows = [...entries].sort((a, b) => b.at.localeCompare(a.at)).map(entry => [
     dateTimeOf(entry.at), entry.who, entry.what, entry.purposeLabel, outcomeLabel[entry.outcome], entry.emergency ? "Có" : "Không", entry.emergency ? reviewLabel(entry.review) : "",
+    entry.flagged === undefined ? "" : entry.flagged ? "Có" : "Không",
   ]);
   // The byte order mark makes Excel read the file as UTF-8.
   return `\uFEFF${[head, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n")}\r\n`;

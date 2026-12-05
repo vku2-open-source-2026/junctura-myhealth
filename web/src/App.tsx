@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { AppShell, Badge, Button, ErrorState, PermissionState, SignInPage, Skeleton, type NavItem } from "@junctura/health-ui";
-import { ClipboardCheck, Eye, Home, Settings as Cog, Siren, UserRound } from "lucide-react";
+import { AppShell, Badge, Button, Dialog, ErrorState, PermissionState, SignInPage, Skeleton, type NavItem } from "@junctura/health-ui";
+import { ClipboardCheck, Ellipsis, Eye, Home, Settings as Cog, Siren, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Access } from "./Access";
 import { ApiError, getConfig, getMe } from "./api";
@@ -26,19 +26,49 @@ type State =
 const icon = (Icon: typeof Home) => <Icon aria-hidden className="size-5" />;
 export const NAV: NavItem[] = [
   { id: "/", label: "Tổng quan", icon: icon(Home) },
-  { id: "/dong-thuan", label: "Đồng thuận", icon: icon(ClipboardCheck) },
   { id: "/ai-da-xem", label: "Ai đã xem", icon: icon(Eye) },
-  { id: "/cap-cuu", label: "Cấp cứu", icon: icon(Siren) },
   { id: "/thong-tin", label: "Của tôi", icon: icon(UserRound) },
+  { id: "/dong-thuan", label: "Đồng thuận", icon: icon(ClipboardCheck) },
+  { id: "/cap-cuu", label: "Cấp cứu", icon: icon(Siren) },
   { id: "/cai-dat", label: "Cài đặt", icon: icon(Cog) },
 ];
 
 export const currentNav = (path: string) => NAV.find(item => item.id === path)?.id ?? "";
 
+function MobileNav({ current, onNavigate }: { current: string; onNavigate: (id: string) => void }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const more = NAV.slice(3);
+  const tabClass = "flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium text-ink-2 aria-[current=page]:text-brand";
+  return (
+    <>
+      <nav aria-label="Điều hướng điện thoại" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface md:hidden print:hidden">
+        {NAV.slice(0, 3).map(item => (
+          <button key={item.id} type="button" className={tabClass} aria-current={item.id === current ? "page" : undefined} onClick={() => onNavigate(item.id)}>
+            {item.icon}{item.label}
+          </button>
+        ))}
+        <button type="button" className={tabClass} aria-haspopup="dialog" aria-expanded={moreOpen} aria-current={more.some(item => item.id === current) ? "page" : undefined} onClick={() => setMoreOpen(true)}>
+          {icon(Ellipsis)}Thêm
+        </button>
+      </nav>
+      <Dialog open={moreOpen} title="Thêm chức năng" onClose={() => setMoreOpen(false)}>
+        <ul className="space-y-1">{more.map(item => (
+          <li key={item.id}>
+            <button type="button" className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left hover:bg-surface-2 aria-[current=page]:text-brand"
+              aria-current={item.id === current ? "page" : undefined} onClick={() => { setMoreOpen(false); onNavigate(item.id); }}>
+              {item.icon}{item.label}
+            </button>
+          </li>
+        ))}</ul>
+      </Dialog>
+    </>
+  );
+}
+
 export function App() {
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [state, setState] = useState<State>({ kind: "loading" });
-  const { path } = useLocation();
+  const { path, search } = useLocation();
   const settings = useMemo(() => (config ? { issuer: config.issuer, clientId: config.clientId } : null), [config]);
   const expire = useCallback(() => { clearSession(); setState({ kind: "signed-out", message: "Phiên đăng nhập đã hết hạn." }); }, []);
 
@@ -104,19 +134,24 @@ export function App() {
   let page;
   if (path === "/") page = <Overview />;
   else if (path === "/dong-thuan") page = <Consents />;
-  else if (path === "/ai-da-xem") page = <Access />;
+  else if (path === "/ai-da-xem") page = <Access key={search} />;
   else if (path === "/cap-cuu") page = <Emergency />;
   else if (path === "/thong-tin") page = <Profile provenance={config?.provenance} />;
   else if (path === "/cai-dat") page = <Settings />;
   else page = <NotFound />;
+  const current = currentNav(path);
 
   return (
     <SessionProvider value={{ settings: settings!, me: state.me, expire, signOut }}>
-      <AppShell product="MyHealth" nav={NAV} current={currentNav(path)} onNavigate={navigate}
-        status={<Badge tone="neutral">Bản demo · dữ liệu giả lập</Badge>}
-        user={{ name: state.me.displayName, role: "Người bệnh" }} onSignOut={signOut}>
-        {page}
-      </AppShell>
+      {/* AppShell puts four destinations in its bottom bar before adding the overflow menu. */}
+      <div className="[&>div>nav]:hidden">
+        <AppShell product="MyHealth" nav={NAV} current={current} onNavigate={navigate}
+          status={<Badge tone="neutral">Bản demo · dữ liệu giả lập</Badge>}
+          user={{ name: state.me.displayName, role: "Người bệnh" }} onSignOut={signOut}>
+          {page}
+        </AppShell>
+      </div>
+      <MobileNav current={current} onNavigate={navigate} />
     </SessionProvider>
   );
 }

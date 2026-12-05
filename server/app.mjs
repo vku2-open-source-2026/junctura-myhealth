@@ -91,6 +91,14 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
   const loadAccess = async token => (await gatewayOrFail().accessLog(token)).entries.map(accessEntry);
   const isFlagged = (flags, id) => flags.has(id) || flags.has(withoutAccessPrefix(id));
 
+  async function loadFlags(subject) {
+    try {
+      return { flagged: await storeOrFail().flags.list(subject), flagsUnavailable: false };
+    } catch {
+      return { flagged: new Set(), flagsUnavailable: true };
+    }
+  }
+
   async function route(req, url, { user, token }) {
     const { method } = req;
     const path = url.pathname;
@@ -103,13 +111,21 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       if (path === "/api/consents") return [200, { consents: await loadConsents(token) }];
       if (path === "/api/access") {
         const log = await gatewayOrFail().accessLog(token);
-        const flagged = await storeOrFail().flags.list(user.subject);
-        return [200, { entries: log.entries.map(accessEntry).map(entry => ({ ...entry, flagged: isFlagged(flagged, entry.id) })), truncated: log.truncated === true, generatedAt: log.generatedAt }];
+        const { flagged, flagsUnavailable } = await loadFlags(user.subject);
+        return [200, { entries: log.entries.map(accessEntry).map(entry => ({ ...entry, flagged: isFlagged(flagged, entry.id) })), truncated: log.truncated === true, generatedAt: log.generatedAt, flagsUnavailable }];
       }
-      if (path === "/api/emergency") return [200, { entries: (await loadAccess(token)).filter(item => item.emergency) }];
+      if (path === "/api/emergency") {
+        const { entries } = await gatewayOrFail().accessLog(token);
+        return [200, { entries: entries.flatMap(entry => {
+          const item = accessEntry(entry);
+          if (!item.emergency) return [];
+          const justification = typeof entry.justification === "string" ? entry.justification.trim() : "";
+          return [justification ? { ...item, justification } : item];
+        }) }];
+      }
       if (path === "/api/overview") {
-        const [consents, access, flagged] = await Promise.all([loadConsents(token), loadAccess(token), storeOrFail().flags.list(user.subject)]);
-        return [200, { ...buildOverview({ consents, access, now: now() }), flagged: access.filter(item => isFlagged(flagged, item.id)).length }];
+        const [consents, access, { flagged, flagsUnavailable }] = await Promise.all([loadConsents(token), loadAccess(token), loadFlags(user.subject)]);
+        return [200, { ...buildOverview({ consents, access, now: now() }), flagged: access.filter(item => isFlagged(flagged, item.id)).length, flagsUnavailable }];
       }
       if (path === "/api/profile") return [200, { ...(await storeOrFail().get(user.subject)), patientCode: user.patientCode }];
       return undefined;

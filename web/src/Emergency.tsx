@@ -44,6 +44,9 @@ export function Emergency() {
                       <p className="text-lg font-semibold text-ink">{entry.who}</p>
                       <p className="text-base text-ink-2">{entry.outcome === "blocked" ? "Xin xem" : "Xem"} {entry.what.toLowerCase()} · {entry.purposeLabel}</p>
                       <p className="text-sm text-muted">{formatDateTime(entry.at)}</p>
+                      {"justification" in entry && typeof entry.justification === "string" && entry.justification.trim() && (
+                        <p className="break-words text-base text-ink-2"><strong>Lý do truy cập cấp cứu</strong><br />{entry.justification}</p>
+                      )}
                     </div>
                     <div className="flex flex-col items-start gap-1 sm:items-end">
                       <Badge tone={tone(entry.review)}>{reviewLabel(entry.review)}</Badge>

@@ -1,27 +1,27 @@
 // @vitest-environment jsdom
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { SignInPage, ToastProvider } from "@junctura/health-ui";
+import { DisplayPrefsProvider, SignInPage, ToastProvider } from "@junctura/health-ui";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Access } from "./Access";
-import { NAV, currentNav } from "./App";
-import { ApiError, flagAccess, getAccess, getConsents, getEmergency, getOptions, getOverview, getProfile, grantConsent, revokeConsent, saveProfile, unflagAccess } from "./api";
+import { App, NAV, currentNav } from "./App";
+import { ApiError, flagAccess, getAccess, getConfig, getConsents, getEmergency, getMe, getOptions, getOverview, getProfile, grantConsent, revokeConsent, saveProfile, unflagAccess } from "./api";
 import { Consents } from "./Consents";
 import { Emergency } from "./Emergency";
 import { Landing } from "./Landing";
 import { Overview } from "./Overview";
 import { Profile } from "./Profile";
 import { SessionProvider, type SessionValue } from "./session";
-import type { AccessEntry, Consent, ConsentOption } from "./types";
+import type { AccessEntry, Consent, ConsentOption, Overview as OverviewData } from "./types";
 
 vi.mock("./api", async importOriginal => ({
   ...(await importOriginal<typeof import("./api")>()),
-  getAccess: vi.fn(), getConsents: vi.fn(), getEmergency: vi.fn(), getOptions: vi.fn(), getOverview: vi.fn(), getProfile: vi.fn(),
+  getAccess: vi.fn(), getConfig: vi.fn(), getConsents: vi.fn(), getEmergency: vi.fn(), getMe: vi.fn(), getOptions: vi.fn(), getOverview: vi.fn(), getProfile: vi.fn(),
   grantConsent: vi.fn(), revokeConsent: vi.fn(), saveProfile: vi.fn(), flagAccess: vi.fn(), unflagAccess: vi.fn(),
 }));
-vi.mock("qrcode", () => ({ default: { toDataURL: vi.fn().mockResolvedValue("data:image/png;base64,AAAA") } }));
+vi.mock("qrcode", () => ({ default: { toDataURL: async () => "data:image/png;base64,AAAA" } }));
 
 // The shared dialog uses the native <dialog>, which jsdom does not implement.
 beforeAll(() => {
@@ -33,7 +33,22 @@ const session = (extra: Partial<SessionValue> = {}): SessionValue => ({
   settings: { issuer: "https://id.test", clientId: "c" }, me: { username: "benhnhan.an", displayName: "Nguyễn Văn An", role: "patient", patientCode: "P0001" }, expire: () => {}, ...extra,
 });
 const wrap = (node: React.ReactNode, extra: Partial<SessionValue> = {}) => render(<ToastProvider><SessionProvider value={session(extra)}>{node}</SessionProvider></ToastProvider>);
-afterEach(() => { cleanup(); vi.clearAllMocks(); history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); sessionStorage.clear(); history.replaceState(null, "", "/"); });
+
+const emptyOverview: OverviewData = {
+  activeConsents: 0, parties: 0, accessLast30Days: 0, pendingEmergency: 0, lastAccess: null, expiringSoon: [], places: [], daily: [], recent: [], lines: [], flagged: 0,
+  month: { month: "2026-11", label: "11/2026", looks: 0, places: 0, previousLooks: 0, blocked: 0, emergency: 0, granted: 0, revoked: 0, topPlace: null, lines: [] },
+};
+
+function renderSignedInApp(overview: OverviewData = emptyOverview) {
+  const { settings, me } = session();
+  sessionStorage.setItem("myhealth.session", JSON.stringify({ accessToken: "test", expiresAt: Date.now() + 60_000 }));
+  vi.mocked(getConfig).mockResolvedValue({ ...settings, provenance: null });
+  vi.mocked(getMe).mockResolvedValue(me);
+  vi.mocked(getOverview).mockResolvedValue(overview);
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  render(<DisplayPrefsProvider><ToastProvider><App /></ToastProvider></DisplayPrefsProvider>);
+}
 
 const FUTURE = new Date(Date.now() + 60 * 86_400_000).toISOString();
 const consent = (patch: Partial<Consent> = {}): Consent => ({
@@ -88,6 +103,60 @@ describe("consents", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Gia hạn 90 ngày cho Bệnh viện/ }));
     await waitFor(() => expect(vi.mocked(grantConsent)).toHaveBeenCalledWith(expect.anything(), { optionId: option.id, purposes: ["treatment"], days: 90 }));
     await waitFor(() => expect(vi.mocked(revokeConsent)).toHaveBeenCalledWith(expect.anything(), "c1"));
+    expect(vi.mocked(revokeConsent).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(grantConsent).mock.invocationCallOrder[0]);
+  });
+
+  it("leaves the old consent as the only grant when renewal cannot revoke it", async () => {
+    const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    vi.mocked(getConsents).mockResolvedValue([consent({ whoAppId: option.consumerAppId, capabilityId: option.capabilityId, expiresAt: soon })]);
+    vi.mocked(getOptions).mockResolvedValue([option]);
+    vi.mocked(revokeConsent).mockRejectedValue(new ApiError(503, "x"));
+    wrap(<Consents />);
+    await userEvent.click(await screen.findByRole("button", { name: /Gia hạn 90 ngày/ }));
+    expect(await screen.findByText(/Chưa gia hạn được vì chưa xác nhận thu hồi/)).toBeTruthy();
+    expect(grantConsent).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Đã gia hạn/)).toBeNull();
+  });
+
+  it("reloads consents and reports an error if the replacement grant fails after revocation", async () => {
+    const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    const original = consent({ whoAppId: option.consumerAppId, capabilityId: option.capabilityId, expiresAt: soon });
+    const revoked = { ...original, state: "revoked" as const };
+    vi.mocked(getConsents).mockResolvedValueOnce([original]).mockResolvedValue([revoked]);
+    vi.mocked(getOptions).mockResolvedValue([option]);
+    vi.mocked(revokeConsent).mockResolvedValue(revoked);
+    vi.mocked(grantConsent).mockRejectedValue(new ApiError(503, "x"));
+    wrap(<Consents />);
+    await userEvent.click(await screen.findByRole("button", { name: /Gia hạn 90 ngày/ }));
+    expect(await screen.findByText(/Đã thu hồi đồng thuận cũ nhưng chưa lưu được đồng thuận mới/)).toBeTruthy();
+    expect(await screen.findByText("Chưa có nơi nào được phép xem")).toBeTruthy();
+  });
+
+  it("reports remaining rights after revoking one of two consents for the same place", async () => {
+    const first = consent({ whoAppId: option.consumerAppId, capabilityId: option.capabilityId });
+    const second = consent({ ...first, id: "c2", purposes: [{ value: "dispensing", label: "Để phát thuốc" }] });
+    vi.mocked(getConsents).mockResolvedValueOnce([first, second]).mockResolvedValue([second]);
+    vi.mocked(getOptions).mockResolvedValue([option]);
+    vi.mocked(revokeConsent).mockResolvedValue({ ...first, state: "revoked" });
+    wrap(<Consents />);
+    await userEvent.click((await screen.findAllByRole("button", { name: /Thu hồi đồng thuận của/ }))[0]);
+    const dialog = screen.getByRole("dialog", { name: "Thu hồi đồng thuận?" });
+    expect(within(dialog).getByText(/vẫn có thể xem dữ liệu theo các đồng thuận khác/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Thu hồi" }));
+    expect(await screen.findByText(/Đã thu hồi một đồng thuận.*vẫn có thể xem/)).toBeTruthy();
+  });
+
+  it("omits active choices from the grant dialog and describes suggestions by data type", async () => {
+    const missing = { ...option, id: "other", capabilityId: "urn:other", shares: "Đơn thuốc" };
+    vi.mocked(getConsents).mockResolvedValue([consent({ whoAppId: option.consumerAppId, capabilityId: option.capabilityId })]);
+    vi.mocked(getOptions).mockResolvedValue([option, missing]);
+    wrap(<Consents />);
+    expect(await screen.findByText(/những loại dữ liệu được liệt kê/)).toBeTruthy();
+    expect(screen.queryByText(/chưa được xem dữ liệu nào/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Cho phép thêm" }));
+    const select = within(screen.getByLabelText("Nơi và loại dữ liệu"));
+    expect(select.getByRole("option", { name: "Bệnh viện xem đơn thuốc" })).toBeTruthy();
+    expect(select.queryByRole("option", { name: "Bệnh viện xem danh sách dị ứng" })).toBeNull();
   });
 
   it("does not offer renewal when the consent has plenty of time", async () => {
@@ -217,6 +286,15 @@ describe("who has looked", () => {
     wrap(<Access />);
     expect(await screen.findByText("Không có lần truy cập nào")).toBeTruthy();
   });
+  it("keeps the log visible and explains that marks could not load", async () => {
+    history.replaceState(null, "", "/ai-da-xem?flagged=1");
+    const log = { truncated: false, generatedAt: "", entries: [entry()], flagsUnavailable: true };
+    vi.mocked(getAccess).mockResolvedValue(log);
+    wrap(<Access />);
+    expect(await screen.findByText("Chưa tải được các lượt đã đánh dấu")).toBeTruthy();
+    expect(screen.getByText(/Bệnh viện Đà Nẵng xem/)).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: "Đã đánh dấu" }) as HTMLInputElement).disabled).toBe(true);
+  });
 });
 
 describe("download the access log", () => {
@@ -245,10 +323,14 @@ describe("download the access log", () => {
 
 describe("emergency", () => {
   it("lists emergency accesses with their review state", async () => {
-    vi.mocked(getEmergency).mockResolvedValue([entry({ emergency: true, review: "pending" }), entry({ id: "e9", who: "Bệnh viện B", emergency: true, review: "unjustified" })]);
+    const justification = "Người bệnh cần được xử trí khẩn cấp.";
+    const withReason = { ...entry({ emergency: true, review: "pending" }), justification };
+    vi.mocked(getEmergency).mockResolvedValue([withReason, entry({ id: "e9", who: "Bệnh viện B", emergency: true, review: "unjustified" })]);
     wrap(<Emergency />);
     expect(await screen.findByText("Đang chờ cơ quan quản lý rà soát")).toBeTruthy();
     expect(screen.getByText("Đã rà soát: không hợp lý")).toBeTruthy();
+    expect(screen.getAllByText("Lý do truy cập cấp cứu")).toHaveLength(1);
+    expect(screen.getByText(justification)).toBeTruthy();
   });
   it("is calm when there is none", async () => {
     vi.mocked(getEmergency).mockResolvedValue([]);
@@ -263,6 +345,8 @@ describe("overview", () => {
       flagged: 1, month: { month: "2026-11", label: "11/2026", looks: 3, places: 2, previousLooks: 1, blocked: 1, emergency: 0, granted: 1, revoked: 0, topPlace: { who: "Bệnh viện Đà Nẵng", count: 2 }, lines: ["Tháng 11/2026 có 3 lượt truy cập dữ liệu của bạn từ 2 nơi.", "Nhiều hơn tháng trước (1 lượt)."] } });
     wrap(<Overview />);
     expect(await screen.findByText("1 lần truy cập cấp cứu đang chờ rà soát")).toBeTruthy();
+    expect(screen.getByText(/xem lý do ở mục Cấp cứu nếu có/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Xem chi tiết" }).getAttribute("href")).toBe("/cap-cuu");
     expect(screen.getByText("Hiện có 2 nơi được phép xem dữ liệu của bạn.")).toBeTruthy();
     expect(screen.getByText("Ai đang được xem dữ liệu của bạn")).toBeTruthy();
     expect(screen.getByText("Gần đây")).toBeTruthy();
@@ -270,10 +354,25 @@ describe("overview", () => {
   });
 
   it("reminds the person of looks they marked", async () => {
-    vi.mocked(getOverview).mockResolvedValue({ activeConsents: 0, parties: 0, accessLast30Days: 0, pendingEmergency: 0, lastAccess: null, expiringSoon: [], places: [], daily: [], recent: [], lines: [], flagged: 2,
-      month: { month: "2026-11", label: "11/2026", looks: 0, places: 0, previousLooks: 0, blocked: 0, emergency: 0, granted: 0, revoked: 0, topPlace: null, lines: [] } });
+    const old = new Date(Date.now() - 45 * 86_400_000).toISOString();
+    vi.mocked(getAccess).mockResolvedValue({ truncated: false, generatedAt: "", entries: [
+      entry({ id: "older", at: old, flagged: true }), entry({ who: "Nhà thuốc" }),
+    ] });
+    renderSignedInApp({ ...emptyOverview, flagged: 1 });
+    await userEvent.click(await screen.findByRole("link", { name: "Xem lại" }));
+    expect(await screen.findByText(/Bệnh viện Đà Nẵng xem danh sách dị ứng/)).toBeTruthy();
+    const filter = screen.getByRole("checkbox", { name: "Đã đánh dấu" }) as HTMLInputElement;
+    expect(filter.checked).toBe(true);
+    expect(screen.queryByText(/Nhà thuốc xem/)).toBeNull();
+    await userEvent.click(filter);
+    expect(screen.getByText(/Nhà thuốc xem/)).toBeTruthy();
+  });
+  it("continues showing the summary if saved marks could not load", async () => {
+    const overview = { ...emptyOverview, flagsUnavailable: true };
+    vi.mocked(getOverview).mockResolvedValue(overview);
     wrap(<Overview />);
-    expect(await screen.findByText("Bạn đã đánh dấu 2 lần xem không nhận ra")).toBeTruthy();
+    expect(await screen.findByText("Chưa tải được các lượt đã đánh dấu")).toBeTruthy();
+    expect(screen.getByText("Ai đang được xem dữ liệu của bạn")).toBeTruthy();
   });
   it("tells the month in plain sentences and says it is not made by AI", async () => {
     vi.mocked(getOverview).mockResolvedValue({ activeConsents: 0, parties: 0, accessLast30Days: 0, pendingEmergency: 0, lastAccess: null, expiringSoon: [], places: [], daily: [], recent: [], lines: [],
@@ -343,8 +442,20 @@ describe("public pages and navigation", () => {
     expect(within(document.body).getByText("Phiên đăng nhập đã hết hạn.")).toBeTruthy();
   });
   it("the navigation has the six areas and marks the current one", () => {
-    expect(NAV.map(item => item.id)).toEqual(["/", "/dong-thuan", "/ai-da-xem", "/cap-cuu", "/thong-tin", "/cai-dat"]);
+    expect(NAV.map(item => item.id)).toEqual(["/", "/ai-da-xem", "/thong-tin", "/dong-thuan", "/cap-cuu", "/cai-dat"]);
     expect(currentNav("/dong-thuan")).toBe("/dong-thuan");
     expect(currentNav("/khong-co")).toBe("");
+  });
+  it("opens the patient QR from the mobile bar and keeps emergency and settings under More", async () => {
+    vi.mocked(getProfile).mockResolvedValue({ contactName: "", contactPhone: "", bloodType: "", note: "", updatedAt: null, patientCode: "P0001", recordId: null });
+    renderSignedInApp();
+    const mobile = within(await screen.findByRole("navigation", { name: "Điều hướng điện thoại" }));
+    expect(mobile.getAllByRole("button").map(button => button.textContent)).toEqual(["Tổng quan", "Ai đã xem", "Của tôi", "Thêm"]);
+    await userEvent.click(mobile.getByRole("button", { name: "Của tôi" }));
+    expect(await screen.findByRole("img", { name: "Mã QR của mã người bệnh P0001" })).toBeTruthy();
+    await userEvent.click(mobile.getByRole("button", { name: "Thêm" }));
+    const more = within(screen.getByRole("dialog", { name: "Thêm chức năng" }));
+    expect(more.getByRole("button", { name: "Cấp cứu" })).toBeTruthy();
+    expect(more.getByRole("button", { name: "Cài đặt" })).toBeTruthy();
   });
 });

@@ -41,12 +41,6 @@ if (config.junctura?.clientId && config.junctura?.clientSecret) {
     clientSecret: config.junctura.clientSecret,
   });
   profiles = createProfileStore({ client });
-  try {
-    await profiles.ready();
-  } catch (error) {
-    console.error(`Cannot declare the MyHealth record collections on Junctura: ${error.message}`);
-    process.exit(1);
-  }
 } else {
   console.warn("JUNCTURA_APP_CLIENT_ID and JUNCTURA_APP_CLIENT_SECRET are not both set: the self-declared profile and marks are unavailable.");
 }
@@ -54,5 +48,8 @@ if (config.junctura?.clientId && config.junctura?.clientSecret) {
 const server = createServer(createApp({ config, patients, verifier, gateway, profiles, appIds }));
 server.listen(config.port, config.host, () => {
   console.log(`Junctura MyHealth listening on http://${config.host}:${server.address().port}`);
+  void profiles?.ready().catch(() => {
+    console.warn("Cannot declare the MyHealth record collections on Junctura. Retrying in the background.");
+  });
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close(() => process.exit(0)));

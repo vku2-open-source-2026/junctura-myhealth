@@ -9,6 +9,14 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Keep MyHealth available while record schema registration retries and show when saved marks cannot load.
+- Show reasons for emergency access when Junctura provides them.
+- Put the profile and patient QR code in the mobile navigation bar.
+- Renew consents only after revoking the old grant and clarify remaining permissions.
+- Open the full marked access log from the overview and include marks in CSV exports.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

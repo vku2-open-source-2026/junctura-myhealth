@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { appendRecord, listRecords, registerSchema } from "./records.mjs";
+import { appendRecord, listRecords, registerSchema, storeUnavailable } from "./records.mjs";
 
 export const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 export const PROFILE_COLLECTION = "myhealth_profile";
@@ -68,13 +68,41 @@ const validFlag = (record, subject) => record?.subject === subject
  * with the clinic and hospital; this is not one of them.
  */
 export function createProfileStore({ client }) {
-  const list = async (collection, subject) => listRecords(client, collection, forSubject(subject));
+  const declared = new Set();
+  let starting;
+
+  async function declare(collection, schema, delay = 1000) {
+    try {
+      await registerSchema(client, collection, schema);
+      declared.add(collection);
+    } catch (error) {
+      setTimeout(() => {
+        void declare(collection, schema, Math.min(delay * 2, 30_000)).catch(() => {});
+      }, delay).unref();
+      throw error;
+    }
+  }
+
+  const requireSchema = collection => {
+    if (!declared.has(collection)) throw storeUnavailable();
+  };
+  const list = async (collection, subject) => {
+    requireSchema(collection);
+    return listRecords(client, collection, forSubject(subject));
+  };
+  const append = async (collection, data) => {
+    requireSchema(collection);
+    return appendRecord(client, collection, data);
+  };
 
   return Object.freeze({
-    /** Declares the two collection schemas; call once at startup. */
+    /** Starts declaration of both schemas and reports the result of the first attempt. */
     async ready() {
-      await registerSchema(client, PROFILE_COLLECTION, PROFILE_SCHEMA);
-      await registerSchema(client, FLAGGED_COLLECTION, FLAGGED_SCHEMA);
+      if (declared.size === 2) return;
+      await (starting ??= Promise.all([
+        declare(PROFILE_COLLECTION, PROFILE_SCHEMA),
+        declare(FLAGGED_COLLECTION, FLAGGED_SCHEMA),
+      ]));
     },
 
     async get(subject) {
@@ -99,7 +127,7 @@ export function createProfileStore({ client }) {
         note: value.note ?? "",
         updatedAt: now.toISOString(),
       };
-      const record = await appendRecord(client, PROFILE_COLLECTION, entry);
+      const record = await append(PROFILE_COLLECTION, entry);
       return shape(entry, record?.id);
     },
 
@@ -113,10 +141,10 @@ export function createProfileStore({ client }) {
         return new Set([...marks].filter(([, flagged]) => flagged).map(([entryId]) => entryId));
       },
       async add(subject, entryId, now = new Date()) {
-        await appendRecord(client, FLAGGED_COLLECTION, { subject, entryId, flagged: true, at: now.toISOString() });
+        await append(FLAGGED_COLLECTION, { subject, entryId, flagged: true, at: now.toISOString() });
       },
       async remove(subject, entryId, now = new Date()) {
-        await appendRecord(client, FLAGGED_COLLECTION, { subject, entryId, flagged: false, at: now.toISOString() });
+        await append(FLAGGED_COLLECTION, { subject, entryId, flagged: false, at: now.toISOString() });
       },
     }),
   });
