@@ -168,6 +168,14 @@ Danh sách lấy từ [hợp đồng năng lực dùng chung](https://github.com
 | Bí mật | MyHealth giữ credential backend của chính app để ghi bản ghi của app; token người bệnh chỉ chuyển tiếp, không lưu. Mật khẩu chỉ nhập trên trang của Junctura |
 | Tiêu đề bảo mật | CSP chỉ cho phép chính nó và nhà cấp định danh; `X-Frame-Options: DENY`; không lưu bộ nhớ đệm câu trả lời API |
 
+## Bắt đầu theo vai
+
+Người bệnh vào **Đồng thuận** để xem các mục đích chia sẻ, cấp hoặc thu hồi quyền và xem lịch sử. **Tổng quan** đọc đồng thuận từ Core và hiển thị trạng thái khi nhật ký chưa tải được.
+
+Nhật ký truy cập yêu cầu ánh xạ định danh đã xác minh ở Core. Sau khi đổi người bệnh, dùng **Đổi tài khoản** hoặc đăng xuất trước khi đăng nhập lại.
+
+Chọn phiên bản của app trong [manifest Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/suite.json). Tải archive mã nguồn và tệp `.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-myhealth/releases); kiểm tra bằng `sha256sum -c` với tệp checksum trước khi giải nén. Chạy các lệnh cài và build bên dưới trong thư mục đã giải nén, rồi dùng [hướng dẫn Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md) để chuẩn bị Core và dữ liệu giả lập.
+
 ## Bắt đầu nhanh
 
 **Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [Junctura DX-OS 0.3.0](https://github.com/vku2-open-source-2026/junctura-dxos) đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục MyHealth; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.

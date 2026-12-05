@@ -9,6 +9,10 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+## 0.3.1
+
+- Document consent and identity requirements, and include web font notices and the runtime project license.
+
 ### Fixed
 
 - Keep consent details visible when access activity is unavailable, restore the consent page after sign-in, and offer account switching on sign-in failures.
