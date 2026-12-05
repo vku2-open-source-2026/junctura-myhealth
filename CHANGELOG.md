@@ -11,6 +11,7 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ### Fixed
 
+- Keep consent details visible when access activity is unavailable, restore the consent page after sign-in, and offer account switching on sign-in failures.
 - Keep MyHealth available while record schema registration retries and show when saved marks cannot load.
 - Show reasons for emergency access when Junctura provides them.
 - Put the profile and patient QR code in the mobile navigation bar.

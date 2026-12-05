@@ -18,7 +18,7 @@ import type { Me, PublicConfig } from "./types";
 
 type State =
   | { kind: "loading" }
-  | { kind: "signed-out"; message?: string }
+  | { kind: "signed-out"; message?: string; loginFailed?: boolean }
   | { kind: "forbidden" }
   | { kind: "ready"; me: Me }
   | { kind: "error" };
@@ -81,17 +81,23 @@ export function App() {
         setConfig(loaded);
         const oidc = { issuer: loaded.issuer, clientId: loaded.clientId };
         let signedIn = loadSession() !== null;
-        if (location.search.includes("code=") || location.search.includes("error=")) {
+        const callback = new URLSearchParams(location.search);
+        if (callback.has("code") || callback.has("error")) {
           try {
-            signedIn = (await completeLogin(oidc, location.search)) !== null;
+            const returnTo = await completeLogin(oidc, location.search);
+            signedIn = returnTo !== null;
+            history.replaceState(null, "", returnTo ?? "/");
+            dispatchEvent(new PopStateEvent("popstate"));
           } catch {
+            if (cancelled) return;
+            clearSession();
             history.replaceState(null, "", "/");
-            return setState({ kind: "signed-out", message: "Đăng nhập không thành công. Hãy thử lại." });
+            return setState({ kind: "signed-out", message: "Đăng nhập không thành công. Hãy thử lại.", loginFailed: true });
           }
-          history.replaceState(null, "", "/");
         }
         if (!signedIn) return setState({ kind: "signed-out" });
-        setState({ kind: "ready", me: await getMe(oidc) });
+        const me = await getMe(oidc);
+        if (!cancelled) setState({ kind: "ready", me });
       } catch (error) {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 403) setState({ kind: "forbidden" });
@@ -115,7 +121,7 @@ export function App() {
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center gap-4 p-8">
         <PermissionState>Tài khoản này không phải tài khoản người bệnh nên không dùng được MyHealth.</PermissionState>
-        <Button variant="secondary" onClick={signOut}>Đăng xuất</Button>
+        <Button variant="secondary" onClick={signOut}>Đổi tài khoản</Button>
       </div>
     );
   }
@@ -126,7 +132,7 @@ export function App() {
     };
     if (state.message) {
       return <SignInPage signInLabel="Đăng nhập" product="MyHealth" subtitle="Đăng nhập bằng tài khoản Junctura của bạn." onSignIn={signIn} onBack={() => { setState({ kind: "signed-out" }); navigate("/"); }} message={state.message}
-        note="Mật khẩu chỉ nhập trên trang của Junctura." />;
+        note={state.loginFailed ? <Button variant="secondary" onClick={signOut}>Đổi tài khoản</Button> : "Mật khẩu chỉ nhập trên trang của Junctura."} />;
     }
     return <Landing onSignIn={signIn} />;
   }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createApp } from "../server/app.mjs";
 import { loadConfig } from "../server/config.mjs";
+import { GatewayError } from "../server/gateway.mjs";
 import { FLAGGED_COLLECTION, PROFILE_COLLECTION, createProfileStore } from "../server/profile.mjs";
 import { APP_IDS, ISSUER, NOW, PATIENTS, accessLine, appAccessLine, fakeGateway, fakeRecordClient, startApp } from "./helpers.mjs";
 
@@ -82,6 +83,34 @@ test("access and overview keep showing Junctura data when marks cannot load", as
   assert.equal((await call("/api/access")).body.flagsUnavailable, false);
   assert.equal((await call("/api/access")).body.entries[0].flagged, true);
   assert.equal((await call("/api/overview")).body.flagged, 1);
+});
+
+test("overview keeps valid consents when the access log is unavailable or malformed", async () => {
+  const gateway = fakeGateway();
+  await gateway.grantConsent("test", {
+    consumerAppId: APP_IDS["junctura-hospital"], capabilityId: HOSPITAL_ALLERGY, purposes: ["treatment"],
+    expiresAt: new Date(NOW.getTime() + 86_400_000).toISOString(),
+  });
+  const healthy = gateway.accessLog;
+  const call = handleWithoutSocket({ gateway });
+  for (const badResult of [
+    async () => { throw new GatewayError(503, "unavailable"); },
+    async () => ({ entries: [accessLine({ accessedAt: null })] }),
+  ]) {
+    gateway.accessLog = badResult;
+    const overview = await call("/api/overview");
+    assert.equal(overview.status, 200);
+    assert.equal(overview.body.activeConsents, 1);
+    assert.equal(overview.body.accessUnavailable, true);
+    assert.equal(Object.hasOwn(overview.body, "recent"), false);
+  }
+  gateway.accessLog = async () => { throw new GatewayError(401, "unauthenticated"); };
+  assert.equal((await call("/api/overview")).status, 401);
+  gateway.accessLog = healthy;
+  const recovered = await call("/api/overview");
+  assert.equal(recovered.body.activeConsents, 1);
+  assert.deepEqual(recovered.body.recent, []);
+  assert.equal(recovered.body.accessUnavailable, undefined);
 });
 
 test("emergency access passes through the optional reason from Junctura", async () => {

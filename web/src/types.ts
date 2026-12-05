@@ -39,10 +39,13 @@ export interface MonthSummary {
   topPlace: { who: string; count: number } | null; lines: string[];
 }
 
-export interface Overview {
-  activeConsents: number; parties: number; accessLast30Days: number; pendingEmergency: number;
-  lastAccess: AccessEntry | null; expiringSoon: Consent[]; places: Place[]; daily: DayCount[]; recent: AccessEntry[]; lines: string[]; month: MonthSummary; flagged: number;
-}
+type ConsentOverview = { activeConsents: number; parties: number; expiringSoon: Consent[]; places: Place[]; lines: string[] };
+
+export type Overview = ConsentOverview & ({ accessUnavailable: true } | {
+  accessUnavailable?: false;
+  accessLast30Days: number; pendingEmergency: number; lastAccess: AccessEntry | null;
+  daily: DayCount[]; recent: AccessEntry[]; month: MonthSummary; flagged: number; flagsUnavailable?: boolean;
+});
 
 export interface Profile { contactName: string; contactPhone: string; bloodType: string; note: string; updatedAt: string | null; patientCode: string | null; recordId: string | null }
 export type ProfileInput = Pick<Profile, "contactName" | "contactPhone" | "bloodType" | "note">;
