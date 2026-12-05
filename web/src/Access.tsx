@@ -15,12 +15,18 @@ export function Access() {
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const [marking, setMarking] = useState<string | null>(null);
   const { state, reload } = useRemote(signal => getAccess(settings, signal), [settings]);
+  const flagsUnavailable = state.status === "ready" && "flagsUnavailable" in state.data && state.data.flagsUnavailable === true;
   const [who, setWho] = useState("");
-  const [days, setDays] = useState<"7" | "30" | "0">("30");
-  const entries = useMemo(() => (state.status === "ready" ? state.data.entries : []).map(entry => ({ ...entry, flagged: marks[entry.id] ?? entry.flagged === true })), [state, marks]);
+  const [flaggedOnly, setFlaggedOnly] = useState(() => new URLSearchParams(location.search).get("flagged") === "1");
+  const [days, setDays] = useState<"7" | "30" | "0">(flaggedOnly ? "0" : "30");
+  const entries = useMemo(() => (state.status === "ready" ? state.data.entries : []).map(entry => ({
+    ...entry, flagged: marks[entry.id] ?? (!flagsUnavailable ? entry.flagged === true : undefined),
+  })), [state, marks, flagsUnavailable]);
   const names = useMemo(() => [...new Set(entries.map(entry => entry.who))].sort((a, b) => a.localeCompare(b, "vi")), [entries]);
-  const shown = useMemo(() => withinDays(entries.filter(entry => !who || entry.who === who), Number(days)).sort((a, b) => b.at.localeCompare(a.at)), [entries, who, days]);
+  const onlyMarked = flaggedOnly && !flagsUnavailable;
+  const shown = useMemo(() => withinDays(entries.filter(entry => (!who || entry.who === who) && (!onlyMarked || entry.flagged)), Number(days)).sort((a, b) => b.at.localeCompare(a.at)), [entries, who, days, onlyMarked]);
   const groups = useMemo(() => groupByDay(shown), [shown]);
+  const isFiltered = entries.length > 0 && (who !== "" || days !== "0" || onlyMarked);
 
   const mark = async (id: string, flagged: boolean) => {
     setMarking(id);
@@ -51,9 +57,13 @@ export function Access() {
         actions={<Button variant="secondary" disabled={shown.length === 0} icon={<Download aria-hidden className="size-4" />} onClick={download}>Tải nhật ký (CSV)</Button>} />
       <Remote state={state} reload={reload}>{data => (
         <>
+          {flagsUnavailable && <AlertBanner level="info" title="Chưa tải được các lượt đã đánh dấu" />}
           <div className="flex flex-wrap items-end gap-4">
             <SegmentedControl label="Khoảng thời gian" value={days} onChange={setDays} options={[{ value: "7", label: "7 ngày" }, { value: "30", label: "30 ngày" }, { value: "0", label: "Tất cả" }]} />
             {names.length > 1 && <div className="min-w-56"><SelectField label="Nơi xem" value={who} onChange={event => setWho(event.target.value)} options={[{ value: "", label: "Tất cả" }, ...names.map(name => ({ value: name, label: name }))]} /></div>}
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
+              <input type="checkbox" className="size-5 accent-brand" checked={onlyMarked} disabled={flagsUnavailable} onChange={event => setFlaggedOnly(event.target.checked)} /> Đã đánh dấu
+            </label>
           </div>
           <StatStrip items={[
             { label: "Lượt truy cập", value: shown.length },
@@ -65,8 +75,8 @@ export function Access() {
           {groups.length === 0 ? (
             <Card>
               <EmptyState title="Không có lần truy cập nào"
-                action={entries.length > 0 && (who !== "" || days !== "0") ? <Button variant="secondary" onClick={() => { setWho(""); setDays("0"); }}>Xem tất cả</Button> : undefined}>
-                {entries.length > 0 && (who !== "" || days !== "0") ? "Không có lần truy cập nào khớp bộ lọc đang chọn." : "Trong khoảng thời gian này không có ai xem dữ liệu của bạn."}
+                action={isFiltered ? <Button variant="secondary" onClick={() => { setWho(""); setDays("0"); setFlaggedOnly(false); }}>Xem tất cả</Button> : undefined}>
+                {isFiltered ? "Không có lần truy cập nào khớp bộ lọc đang chọn." : "Trong khoảng thời gian này không có ai xem dữ liệu của bạn."}
               </EmptyState>
             </Card>
           ) : groups.map(group => (
@@ -82,7 +92,7 @@ export function Access() {
                       </div>
                       <div className="flex flex-wrap items-center gap-1 sm:flex-col sm:items-end">{entry.flagged && <Badge tone="warn">Đã đánh dấu</Badge>}{entry.emergency && <Badge tone="danger">Cấp cứu</Badge>}<OutcomeBadge outcome={entry.outcome} /></div>
                     </div>
-                    {entry.flagged ? (
+                    {!flagsUnavailable && (entry.flagged ? (
                       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink sm:pl-13">
                         <span>Bạn không nhận ra lần xem này. Nếu không muốn {entry.who} xem nữa, hãy thu hồi đồng thuận.</span>
                         <Link to="/dong-thuan" className="font-semibold text-brand underline">Mở Đồng thuận</Link>
@@ -92,7 +102,7 @@ export function Access() {
                       <div className="mt-1 sm:pl-13">
                         <Button variant="secondary" loading={marking === entry.id} onClick={() => void mark(entry.id, true)} aria-label={`Tôi không nhận ra lần xem của ${entry.who} lúc ${timeOf(entry.at)}`}>Tôi không nhận ra lần này</Button>
                       </div>
-                    )}
+                    ))}
                   </li>
                 ))}</ul>
               </Card>

@@ -19,13 +19,17 @@ export function Overview() {
           {overview.pendingEmergency > 0 && (
             <AlertBanner level="warning" title={`${overview.pendingEmergency} lần truy cập cấp cứu đang chờ rà soát`}
               action={<Link to="/cap-cuu" className="font-semibold underline">Xem chi tiết</Link>}>
-              Có nơi đã xem dữ liệu của bạn khi chưa có đồng ý, vì lý do cấp cứu.
+              Bạn có thể xem lý do ở mục Cấp cứu nếu có.
             </AlertBanner>
+          )}
+
+          {"flagsUnavailable" in overview && overview.flagsUnavailable === true && (
+            <AlertBanner level="info" title="Chưa tải được các lượt đã đánh dấu" />
           )}
 
           {overview.flagged > 0 && (
             <AlertBanner level="notice" title={`Bạn đã đánh dấu ${overview.flagged} lần xem không nhận ra`}
-              action={<Link to="/ai-da-xem" className="font-semibold underline">Xem lại</Link>}>
+              action={<Link to="/ai-da-xem?flagged=1" className="font-semibold underline">Xem lại</Link>}>
               Nếu không muốn nơi đó xem nữa, hãy thu hồi đồng thuận ở mục Đồng thuận.
             </AlertBanner>
           )}

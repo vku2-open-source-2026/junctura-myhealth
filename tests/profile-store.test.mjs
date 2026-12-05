@@ -35,6 +35,7 @@ test("a saved profile is an app record with a fresh Idempotency-Key and survives
   assert.match(append.idempotencyKey, uuid);
 
   const restarted = createProfileStore({ client });
+  await restarted.ready();
   const profile = await restarted.get("s-an");
   assert.equal(profile.note, "Dị ứng hải sản");
   assert.equal(profile.recordId, saved.recordId);
@@ -46,6 +47,7 @@ test("a saved profile is an app record with a fresh Idempotency-Key and survives
 test("the newest profile record wins, still per patient", async () => {
   const client = fakeRecordClient();
   const store = createProfileStore({ client });
+  await store.ready();
   await store.save("s-an", { contactName: "Cũ" }, new Date("2026-11-01T00:00:00.000Z"));
   await store.save("s-an", { contactName: "Mới" }, new Date("2026-11-02T00:00:00.000Z"));
   await store.save("s-binh", { contactName: "Bình" }, new Date("2026-11-03T00:00:00.000Z"));
@@ -61,6 +63,7 @@ test("the newest profile record wins, still per patient", async () => {
 test("marks are stored per patient and an older bare uuid mark still counts", async () => {
   const client = fakeRecordClient({ pageSize: 1 });
   const store = createProfileStore({ client });
+  await store.ready();
   await store.flags.add("s-an", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", NOW);
   await store.flags.add("s-an", "capability:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", NOW);
   await store.flags.add("s-binh", "cccccccc-cccc-4ccc-8ccc-cccccccccccc", NOW);

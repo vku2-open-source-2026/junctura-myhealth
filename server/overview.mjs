@@ -137,7 +137,7 @@ export function buildOverview({ consents, access, now = new Date() }) {
   const lines = [];
   lines.push(active.length === 0 ? "Hiện chưa có nơi nào được phép xem dữ liệu của bạn." : `Hiện có ${parties.size} nơi được phép xem dữ liệu của bạn (${active.length} sự đồng ý còn hiệu lực).`);
   lines.push(recent.length === 0 ? "Trong 30 ngày qua không có ai truy cập dữ liệu của bạn." : `Trong 30 ngày qua có ${recent.length} lượt truy cập dữ liệu của bạn từ ${new Set(recent.map(item => item.whoAppId ?? item.who)).size} nơi.`);
-  if (pendingEmergency.length) lines.push(`Có ${pendingEmergency.length} lần truy cập cấp cứu đang chờ rà soát. Bạn có thể xem lý do ở mục Cấp cứu.`);
+  if (pendingEmergency.length) lines.push(`Có ${pendingEmergency.length} lần truy cập cấp cứu đang chờ rà soát. Bạn có thể xem lý do ở mục Cấp cứu nếu có.`);
   if (expiringSoon.length) lines.push(`${expiringSoon.length} sự đồng ý sẽ hết hạn trong 14 ngày tới.`);
   return {
     activeConsents: active.length,

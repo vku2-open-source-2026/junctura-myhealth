@@ -4,10 +4,101 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createApp } from "../server/app.mjs";
 import { loadConfig } from "../server/config.mjs";
-import { PROFILE_COLLECTION, createProfileStore } from "../server/profile.mjs";
+import { FLAGGED_COLLECTION, PROFILE_COLLECTION, createProfileStore } from "../server/profile.mjs";
 import { APP_IDS, ISSUER, NOW, PATIENTS, accessLine, appAccessLine, fakeGateway, fakeRecordClient, startApp } from "./helpers.mjs";
 
 const HOSPITAL_ALLERGY = "junctura-hospital:allergy-list";
+
+function handleWithoutSocket({ gateway, profiles }) {
+  const handle = createApp({
+    config: { issuer: ISSUER }, patients: PATIENTS, now: () => NOW, gateway, profiles,
+    verifier: async () => ({ preferred_username: "benhnhan.an" }),
+  });
+  return async (url, method = "GET") => {
+    let status;
+    let body;
+    await handle({ method, url, headers: { authorization: "Bearer test" } }, {
+      writeHead: value => { status = value; },
+      end: value => { body = JSON.parse(value); },
+    });
+    return { status, body };
+  };
+}
+
+test("schema startup failure leaves health available and retries only the failed collection with backoff", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const client = fakeRecordClient();
+  const profilePath = `/v2/data-schemas/${PROFILE_COLLECTION}`;
+  let attempts = 0;
+  const profiles = createProfileStore({ client: {
+    async request(path, options) {
+      if (path === profilePath && ++attempts < 3) throw new Error("store down");
+      return client.request(path, options);
+    },
+  } });
+  const call = handleWithoutSocket({ profiles });
+  const starting = profiles.ready();
+  assert.deepEqual(await call("/healthz"), { status: 200, body: { status: "ok" } });
+  await assert.rejects(starting, { code: "store-unavailable" });
+  assert.deepEqual(await call("/api/profile"), { status: 503, body: { error: "store-unavailable" } });
+  assert.equal((await call("/api/me")).status, 200);
+  assert.equal(client.schemas.has(FLAGGED_COLLECTION), true);
+  assert.deepEqual(await profiles.flags.list("s-an"), new Set());
+  t.mock.timers.tick(999);
+  assert.equal(attempts, 1);
+  t.mock.timers.tick(1);
+  assert.equal(attempts, 2);
+  await new Promise(setImmediate);
+  t.mock.timers.tick(1999);
+  assert.equal(attempts, 2);
+  t.mock.timers.tick(1);
+  await new Promise(setImmediate);
+  assert.equal(attempts, 3);
+  assert.equal((await call("/api/profile")).status, 200);
+  assert.equal(client.calls.filter(call => call.path === `/v2/data-schemas/${FLAGGED_COLLECTION}`).length, 1);
+});
+
+test("access and overview keep showing Junctura data when marks cannot load", async () => {
+  const client = fakeRecordClient();
+  const profiles = createProfileStore({ client });
+  await profiles.ready();
+  const entry = accessLine();
+  await profiles.flags.add("s-an", entry.accessId, NOW);
+  const call = handleWithoutSocket({ gateway: fakeGateway({ access: { test: [entry] } }), profiles });
+  client.fail();
+  const log = await call("/api/access");
+  assert.equal(log.status, 200);
+  assert.equal(log.body.flagsUnavailable, true);
+  assert.deepEqual(log.body.entries.map(item => [item.id, item.flagged]), [[entry.accessId, false]]);
+  const overview = await call("/api/overview");
+  assert.equal(overview.status, 200);
+  assert.equal(overview.body.flagsUnavailable, true);
+  assert.equal(overview.body.flagged, 0);
+  assert.equal(overview.body.recent[0].id, entry.accessId);
+  const flagPath = `/api/access/${encodeURIComponent(entry.accessId)}/flag`;
+  assert.deepEqual(await call(flagPath, "POST"), { status: 503, body: { error: "store-unavailable" } });
+
+  client.fail(false);
+  assert.equal((await call("/api/access")).body.flagsUnavailable, false);
+  assert.equal((await call("/api/access")).body.entries[0].flagged, true);
+  assert.equal((await call("/api/overview")).body.flagged, 1);
+});
+
+test("emergency access passes through the optional reason from Junctura", async () => {
+  const justification = "Người bệnh cần được xử trí khẩn cấp.";
+  const entries = [
+    accessLine({ executionId: "with-reason", exceptionalAccess: true, justification }),
+    accessLine({ executionId: "without-reason", emergency: true }),
+    accessLine({ executionId: "ordinary", justification }),
+  ];
+  const call = handleWithoutSocket({ gateway: fakeGateway({ access: { test: entries } }) });
+  const result = await call("/api/emergency");
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.entries.map(entry => entry.id), ["capability:with-reason", "capability:without-reason"]);
+  assert.equal(result.body.entries[0].justification, justification);
+  assert.equal(Object.hasOwn(result.body.entries[1], "justification"), false);
+  assert.ok((await call("/api/access")).body.entries.every(entry => !Object.hasOwn(entry, "justification")));
+});
 
 test("the public config carries the issuer, web client id and optional provenance settings", async () => {
   const issuer = "https://id.example.test";
@@ -169,6 +260,7 @@ test("the overview counts only what Junctura reports", async () => {
 test("self-declared profile is saved per patient and checked", async () => {
   const client = fakeRecordClient();
   const profiles = createProfileStore({ client });
+  await profiles.ready();
   const handle = createApp({
     config: { issuer: ISSUER },
     patients: PATIENTS,
@@ -225,7 +317,7 @@ test("when the record store is unreachable the patient is told, not shown an emp
   const app = await startApp({ client });
   client.fail();
   try {
-    for (const [path, method, body] of [["/api/profile", "GET"], ["/api/profile", "PUT", { note: "x" }], ["/api/access", "GET"]]) {
+    for (const [path, method, body] of [["/api/profile", "GET"], ["/api/profile", "PUT", { note: "x" }]]) {
       const answer = await app.call(path, { token: app.signer.sign(), method, body });
       assert.equal(answer.status, 503, `${method} ${path}`);
       assert.equal(answer.body.error, "store-unavailable");

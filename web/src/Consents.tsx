@@ -23,6 +23,10 @@ export function Consents() {
   const [lockAll, setLockAll] = useState<Consent[] | null>(null);
   const [bundle, setBundle] = useState<{ bundle: Bundle; options: ConsentOption[] } | null>(null);
   const [renewing, setRenewing] = useState<string | null>(null);
+  const active = useMemo(() => state.status === "ready" ? state.data.consents.filter(item => item.state === "active") : [], [state]);
+  const available = useMemo(() => state.status === "ready" ? notAllowed(state.data.options, active) : [], [state, active]);
+  const otherRights = revoking !== null && active.some(item => item.id !== revoking.id &&
+    (item.whoAppId ?? item.recipientUnit ?? item.who) === (revoking.whoAppId ?? revoking.recipientUnit ?? revoking.who));
 
   const revokeEverything = async () => {
     if (!lockAll) return;
@@ -43,16 +47,23 @@ export function Consents() {
 
   const renew = async (item: Consent, options: ConsentOption[]) => {
     const option = renewalOption(item, options);
-    if (!option) return;
+    if (!option || renewing) return;
     setRenewing(item.id);
+    let revoked = false;
     try {
+      await revokeConsent(settings, item.id);
+      revoked = true;
       await grantConsent(settings, { optionId: option.id, purposes: item.purposes.map(purpose => purpose.value), days: 90 });
-      await revokeConsent(settings, item.id).catch(() => undefined);
       notify(`Đã gia hạn thêm 90 ngày cho ${item.who}.`, "ok");
       reload();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return expire();
-      notify("Chưa gia hạn được. Đồng thuận cũ vẫn giữ nguyên.", "danger");
+      if (isUnauthorized(error)) return expire();
+      if (revoked) {
+        notify("Đã thu hồi đồng thuận cũ nhưng chưa lưu được đồng thuận mới. Bạn có thể cho phép lại.", "danger");
+      } else {
+        notify("Chưa gia hạn được vì chưa xác nhận thu hồi đồng thuận cũ. Hãy kiểm tra lại rồi thử lại.", "danger");
+      }
+      reload();
     } finally {
       setRenewing(null);
     }
@@ -63,7 +74,7 @@ export function Consents() {
     setBusy(true);
     try {
       await revokeConsent(settings, revoking.id);
-      notify(`Đã thu hồi. ${revoking.who} không xem được nữa.`, "ok");
+      notify(`Đã thu hồi một đồng thuận của ${revoking.who}.${otherRights ? " Nơi này vẫn có thể xem dữ liệu theo các đồng thuận khác." : ""}`, "ok");
       setRevoking(null);
       reload();
     } catch (error) {
@@ -79,8 +90,8 @@ export function Consents() {
       <PageHeader title="Đồng thuận" description="Chọn nơi nào được xem loại dữ liệu nào, để làm gì, trong bao lâu. Thu hồi bất cứ lúc nào."
         actions={<Button size="lg" icon={<Plus aria-hidden className="size-4" />} onClick={() => { setPreset(""); setAdding(true); }}>Cho phép thêm</Button>} />
       <Remote state={state} reload={reload}>{({ consents, options }) => {
-        const active = consents.filter(item => item.state === "active");
         const history = consents.filter(item => item.state !== "active");
+        const suggested = available.slice(0, 4);
         return (
           <>
             {active.length > 0 && (
@@ -108,9 +119,9 @@ export function Consents() {
                 ))}</ul>
               </Section>
             )}
-            {suggestions(options, active).length > 0 && (
-              <Section title="Có thể bạn muốn cho phép" description="Các nơi này chưa được xem dữ liệu nào của bạn. Chỉ cho phép khi bạn thấy cần.">
-                <ul className="grid gap-3 sm:grid-cols-2">{suggestions(options, active).map(option => (
+            {suggested.length > 0 && (
+              <Section title="Có thể bạn muốn cho phép" description="Hiện bạn chưa cho phép các nơi dưới đây xem những loại dữ liệu được liệt kê.">
+                <ul className="grid gap-3 sm:grid-cols-2">{suggested.map(option => (
                   <li key={option.id}>
                     <Card className="h-full [&>div]:h-full">
                       <div className="flex h-full flex-wrap items-center gap-3">
@@ -129,14 +140,15 @@ export function Consents() {
               </Section>
             )}
             <BundleDialog entry={bundle} onClose={() => setBundle(null)} onDone={() => { setBundle(null); reload(); }} />
-            <GrantDialog open={adding} initialId={preset} options={options} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />
+            <GrantDialog open={adding} initialId={preset} options={available} hasConfiguredOptions={options.length > 0}
+              onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />
           </>
         );
       }}</Remote>
       <ConfirmDialog open={lockAll !== null} danger loading={busy} title="Tạm khóa tất cả?" confirmLabel="Thu hồi tất cả" onCancel={() => setLockAll(null)} onConfirm={() => void revokeEverything()}
         description={lockAll && <>Sẽ thu hồi <strong>{lockAll.length} đồng thuận</strong> của {new Set(lockAll.map(item => item.who)).size} nơi. Không nơi nào xem được dữ liệu của bạn nữa, có hiệu lực ngay, trừ cấp cứu. Bạn có thể cho phép lại từng nơi sau.</>} />
       <ConfirmDialog open={revoking !== null} danger loading={busy} title="Thu hồi đồng thuận?" confirmLabel="Thu hồi" onCancel={() => setRevoking(null)} onConfirm={() => void revoke()}
-        description={revoking && <>{revoking.who} sẽ <strong>không xem được</strong> {revoking.what.toLowerCase()} của bạn nữa, có hiệu lực ngay. Bạn có thể cho phép lại sau.</>} />
+        description={revoking && <>Bạn sẽ thu hồi đồng thuận cho {revoking.who} xem <strong>{revoking.what.toLowerCase()}</strong> của bạn. {otherRights ? "Nơi này vẫn có thể xem dữ liệu theo các đồng thuận khác." : "Bạn có thể cho phép lại sau."}</>} />
     </div>
   );
 }
@@ -146,11 +158,6 @@ function groupPlaces(consents: Consent[]): { who: string; consents: Consent[] }[
   const map = new Map<string, Consent[]>();
   for (const item of consents) map.set(item.who, [...(map.get(item.who) ?? []), item]);
   return [...map].map(([who, list]) => ({ who, consents: list }));
-}
-
-/** Options the patient has not yet allowed, so the page can offer them. At most four. */
-function suggestions(options: ConsentOption[], active: Consent[]): ConsentOption[] {
-  return notAllowed(options, active).slice(0, 4);
 }
 
 function PlaceCard({ who, consents, onRevoke, onRenew, canRenewItem, renewing }: { who: string; consents: Consent[]; onRevoke: (consent: Consent) => void; onRenew: (consent: Consent) => void; canRenewItem: (consent: Consent) => boolean; renewing: string | null }) {
@@ -167,7 +174,7 @@ function PlaceCard({ who, consents, onRevoke, onRenew, canRenewItem, renewing }:
           <div className="flex flex-col items-start gap-2 sm:items-end">
             <Badge tone={Date.parse(item.expiresAt) - Date.now() <= 14 * 86_400_000 ? "warn" : "ok"}>{remaining(item.expiresAt)}</Badge>
             <div className="flex flex-wrap gap-2">
-              {canRenewItem(item) && <Button variant="secondary" loading={renewing === item.id} onClick={() => onRenew(item)} aria-label={`Gia hạn 90 ngày cho ${item.who}, ${item.what}`}>Gia hạn</Button>}
+              {canRenewItem(item) && <Button variant="secondary" loading={renewing === item.id} disabled={renewing !== null} onClick={() => onRenew(item)} aria-label={`Gia hạn 90 ngày cho ${item.who}, ${item.what}`}>Gia hạn</Button>}
               <Button variant="danger" onClick={() => onRevoke(item)} aria-label={`Thu hồi đồng thuận của ${item.who}, ${item.what}`}>Thu hồi</Button>
             </div>
           </div>
@@ -194,7 +201,7 @@ function HistoryRow({ consent }: { consent: Consent }) {
   );
 }
 
-function GrantDialog({ open, initialId, options, onClose, onDone }: { open: boolean; initialId: string; options: ConsentOption[]; onClose: () => void; onDone: () => void }) {
+function GrantDialog({ open, initialId, options, hasConfiguredOptions, onClose, onDone }: { open: boolean; initialId: string; options: ConsentOption[]; hasConfiguredOptions: boolean; onClose: () => void; onDone: () => void }) {
   const { settings, expire } = useSession();
   const { notify } = useToast();
   const [optionId, setOptionId] = useState("");
@@ -238,7 +245,7 @@ function GrantDialog({ open, initialId, options, onClose, onDone }: { open: bool
     <Dialog open={open} title="Cho phép một nơi xem dữ liệu" onClose={close}
       footer={<><Button variant="secondary" onClick={close}>Huỷ</Button><Button loading={busy} onClick={() => void submit()} disabled={options.length === 0}>Đồng ý cho phép</Button></>}>
       {options.length === 0 ? (
-        <p>Hiện chưa có nơi nào sẵn sàng để kết nối. Hãy thử mở lại sau hoặc liên hệ cơ sở y tế của bạn.</p>
+        <p>{hasConfiguredOptions ? "Bạn đã cho phép tất cả các mục hiện có." : "Hiện chưa có nơi nào sẵn sàng để kết nối. Hãy thử mở lại sau hoặc liên hệ cơ sở y tế của bạn."}</p>
       ) : (
         <div className="space-y-4">
           <SelectField label="Nơi và loại dữ liệu" value={optionId} onChange={event => choose(event.target.value)} placeholder="Chọn…"
