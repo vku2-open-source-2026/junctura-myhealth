@@ -24,7 +24,7 @@ Các gói này được đóng vào `web/dist` khi chạy `npm run build`. Máy 
 | Gói | Phiên bản | Giấy phép | Dùng để |
 | --- | --- | --- | --- |
 | react, react-dom, scheduler | 19.3.1 / 19.3.1 / 0.28.0 | MIT | Dựng giao diện |
-| lucide-react | 1.71.0 | ISC | Biểu tượng |
+| lucide-react | 1.77.0 | ISC | Biểu tượng |
 | qrcode | 1.5.4 | MIT | Tạo mã QR của mã người bệnh |
 | @fontsource-variable/inter | 5.3.0 | OFL-1.1 | Phông chữ Inter |
 | @fontsource-variable/jetbrains-mono | 5.3.0 | OFL-1.1 | Phông chữ JetBrains Mono |
@@ -32,6 +32,8 @@ Các gói này được đóng vào `web/dist` khi chạy `npm run build`. Máy 
 Phụ thuộc gián tiếp của `qrcode` (đều MIT hoặc ISC): `dijkstrajs`, `pngjs`, `yargs` và các gói con (`cliui`, `y18n`, `wrap-ansi`, `string-width`, `strip-ansi`, `ansi-regex`, `ansi-styles`, `color-convert`, `color-name`, `emoji-regex`, `find-up`, `locate-path`, `p-limit`, `p-locate`, `p-try`, `path-exists`, `camelcase`, `decamelize`, `get-caller-file`, `is-fullwidth-code-point`, `require-directory`, `require-main-filename`, `set-blocking`, `which-module`, `yargs-parser`).
 
 **Phông chữ.** Inter và JetBrains Mono được phát hành theo [SIL Open Font License 1.1](https://openfontlicense.org/), cho phép dùng và phân phối kèm phần mềm. Phông được cài như thư viện npm và không bị sửa đổi.
+
+Bản build giữ toàn văn giấy phép OFL của hai họ phông trong `web/dist/notices/`.
 
 ## 3. Công cụ phát triển (không phân phối)
 
