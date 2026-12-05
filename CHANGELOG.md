@@ -9,6 +9,11 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+## 0.6.0
+
+- Use the shared Junctura Suite version for the component release.
+- Include full browser dependency and font license notices in the built application and verify them in the runtime image.
+
 ## 0.3.1
 
 - Document consent and identity requirements, and include web font notices and the runtime project license.
