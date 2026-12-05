@@ -55,23 +55,23 @@ async function requestToken(settings: OidcSettings, form: Record<string, string>
 export async function startLogin(settings: OidcSettings) {
   const pkce = await createPkce();
   const redirectUri = `${location.origin}/`;
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state: pkce.state, verifier: pkce.verifier }));
+  const returnTo = location.pathname === "/dong-thuan" ? "/dong-thuan" : "/";
+  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state: pkce.state, verifier: pkce.verifier, returnTo }));
   location.assign(buildAuthorizeUrl(settings, redirectUri, pkce));
 }
 
-/** Completes the redirect back from the identity provider; returns null when this is not a callback. */
-export async function completeLogin(settings: OidcSettings, search: string): Promise<Session | null> {
+/** Saves the session and returns the original destination after a verified callback. */
+export async function completeLogin(settings: OidcSettings, search: string): Promise<string | null> {
   const params = new URLSearchParams(search);
   const code = params.get("code");
   if (!code && !params.get("error")) return null;
-  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null") as { state: string; verifier: string } | null;
+  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null") as { state: string; verifier: string; returnTo?: string } | null;
   sessionStorage.removeItem(PENDING_KEY);
   if (params.get("error")) throw new Error(`sign-in refused: ${params.get("error")}`);
   if (!pending || pending.state !== params.get("state")) throw new Error("sign-in state does not match");
   const token = await requestToken(settings, { grant_type: "authorization_code", code: code!, redirect_uri: `${location.origin}/`, code_verifier: pending.verifier });
-  const session = toSession(token, Date.now());
-  saveSession(session);
-  return session;
+  saveSession(toSession(token, Date.now()));
+  return pending.returnTo === "/dong-thuan" ? "/dong-thuan" : "/";
 }
 
 export const loadSession = (): Session | null => {

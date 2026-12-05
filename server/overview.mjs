@@ -122,34 +122,38 @@ export function buildMonthSummary({ consents, access, now = new Date() }) {
   return { month, label, looks: looks.length, places: byPlace.size, previousLooks, blocked, emergency, granted, revoked, topPlace: top, lines };
 }
 
-/**
- * The home screen in numbers and in plain sentences. `now` is injected so tests do not depend on the
- * clock. Counts only what Junctura reports; a person with no consents sees zeros, not an error.
- */
-export function buildOverview({ consents, access, now = new Date() }) {
-  const t = now.getTime();
+/** Summary available whenever the patient's consents can be loaded. */
+export function buildConsentOverview(consents, now) {
   const active = consents.filter(item => item.state === "active");
   const parties = new Set(active.map(item => item.whoAppId ?? item.who));
-  const expiringSoon = active.filter(item => Date.parse(item.expiresAt) - t <= 14 * DAY).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+  const expiringSoon = active.filter(item => Date.parse(item.expiresAt) - now.getTime() <= 14 * DAY).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+  return {
+    activeConsents: active.length,
+    parties: parties.size,
+    expiringSoon,
+    places: groupByPlace(active),
+    lines: [active.length === 0 ? "Hiện chưa có nơi nào được phép xem dữ liệu của bạn." : `Hiện có ${parties.size} nơi được phép xem dữ liệu của bạn (${active.length} sự đồng ý còn hiệu lực).`],
+  };
+}
+
+/** The complete home screen when both the consents and the access log are available. */
+export function buildOverview({ consents, access, now = new Date() }) {
+  const t = now.getTime();
+  const summary = buildConsentOverview(consents, now);
   const recent = access.filter(item => t - Date.parse(item.at) <= 30 * DAY);
   const last = access.reduce((best, item) => (!best || item.at > best.at ? item : best), null);
   const pendingEmergency = access.filter(item => item.emergency && (item.review === "pending" || item.review == null));
-  const lines = [];
-  lines.push(active.length === 0 ? "Hiện chưa có nơi nào được phép xem dữ liệu của bạn." : `Hiện có ${parties.size} nơi được phép xem dữ liệu của bạn (${active.length} sự đồng ý còn hiệu lực).`);
+  const { lines, expiringSoon } = summary;
   lines.push(recent.length === 0 ? "Trong 30 ngày qua không có ai truy cập dữ liệu của bạn." : `Trong 30 ngày qua có ${recent.length} lượt truy cập dữ liệu của bạn từ ${new Set(recent.map(item => item.whoAppId ?? item.who)).size} nơi.`);
   if (pendingEmergency.length) lines.push(`Có ${pendingEmergency.length} lần truy cập cấp cứu đang chờ rà soát. Bạn có thể xem lý do ở mục Cấp cứu nếu có.`);
   if (expiringSoon.length) lines.push(`${expiringSoon.length} sự đồng ý sẽ hết hạn trong 14 ngày tới.`);
   return {
-    activeConsents: active.length,
-    parties: parties.size,
+    ...summary,
     accessLast30Days: recent.length,
     pendingEmergency: pendingEmergency.length,
     lastAccess: last,
-    expiringSoon,
-    places: groupByPlace(active),
     daily: dailyActivity(access, now),
     recent: [...access].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5),
-    lines,
     month: buildMonthSummary({ consents, access, now }),
   };
 }

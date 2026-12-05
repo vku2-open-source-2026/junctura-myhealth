@@ -5,7 +5,7 @@ import { extname, join, normalize, sep } from "node:path";
 import { consentOptions } from "./directory.mjs";
 import { GatewayError } from "./gateway.mjs";
 import { AuthError } from "./jwt.mjs";
-import { accessEntry, buildOverview, consentView } from "./overview.mjs";
+import { accessEntry, buildConsentOverview, buildOverview, consentView } from "./overview.mjs";
 import { BLOOD_TYPES } from "./profile.mjs";
 import { ValidationError, check, integer, oneOf, pattern, text } from "./validate.mjs";
 
@@ -88,7 +88,16 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
     return profiles;
   };
   const loadConsents = async token => (await gatewayOrFail().listConsents(token)).consents.map(consentView);
-  const loadAccess = async token => (await gatewayOrFail().accessLog(token)).entries.map(accessEntry);
+  async function readAccessLog(token) {
+    const log = await gatewayOrFail().accessLog(token);
+    if (!Array.isArray(log?.entries) || log.entries.some(entry =>
+      typeof entry?.accessedAt !== "string" || !Number.isFinite(Date.parse(entry.accessedAt)) ||
+      typeof (entry.accessId ?? entry.executionId) !== "string")) {
+      throw new GatewayError(502, "invalid-access-log");
+    }
+    return log;
+  }
+  const loadAccess = async token => (await readAccessLog(token)).entries.map(accessEntry);
   const isFlagged = (flags, id) => flags.has(id) || flags.has(withoutAccessPrefix(id));
 
   async function loadFlags(subject) {
@@ -110,12 +119,12 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
       if (path === "/api/options") return [200, { options: consentOptions(appIds) }];
       if (path === "/api/consents") return [200, { consents: await loadConsents(token) }];
       if (path === "/api/access") {
-        const log = await gatewayOrFail().accessLog(token);
+        const log = await readAccessLog(token);
         const { flagged, flagsUnavailable } = await loadFlags(user.subject);
         return [200, { entries: log.entries.map(accessEntry).map(entry => ({ ...entry, flagged: isFlagged(flagged, entry.id) })), truncated: log.truncated === true, generatedAt: log.generatedAt, flagsUnavailable }];
       }
       if (path === "/api/emergency") {
-        const { entries } = await gatewayOrFail().accessLog(token);
+        const { entries } = await readAccessLog(token);
         return [200, { entries: entries.flatMap(entry => {
           const item = accessEntry(entry);
           if (!item.emergency) return [];
@@ -124,8 +133,18 @@ export function createApp({ config, patients, verifier, gateway, profiles, appId
         }) }];
       }
       if (path === "/api/overview") {
-        const [consents, access, { flagged, flagsUnavailable }] = await Promise.all([loadConsents(token), loadAccess(token), loadFlags(user.subject)]);
-        return [200, { ...buildOverview({ consents, access, now: now() }), flagged: access.filter(item => isFlagged(flagged, item.id)).length, flagsUnavailable }];
+        const [consents, access, { flagged, flagsUnavailable }] = await Promise.all([
+          loadConsents(token),
+          loadAccess(token).catch(error => {
+            if (!(error instanceof GatewayError) || error.status === 401) throw error;
+            console.warn("MyHealth overview: data-access unavailable", error.status);
+            return null;
+          }),
+          loadFlags(user.subject),
+        ]);
+        const timestamp = now();
+        if (access === null) return [200, { ...buildConsentOverview(consents, timestamp), accessUnavailable: true }];
+        return [200, { ...buildOverview({ consents, access, now: timestamp }), flagged: access.filter(item => isFlagged(flagged, item.id)).length, flagsUnavailable }];
       }
       if (path === "/api/profile") return [200, { ...(await storeOrFail().get(user.subject)), patientCode: user.patientCode }];
       return undefined;

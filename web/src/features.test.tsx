@@ -340,6 +340,20 @@ describe("emergency", () => {
 });
 
 describe("overview", () => {
+  it("keeps the consent summary available and retries the access log", async () => {
+    vi.mocked(getOverview).mockResolvedValueOnce({
+      accessUnavailable: true, activeConsents: 1, parties: 1, expiringSoon: [],
+      places: [{ who: "Bệnh viện Đà Nẵng", consents: [consent()] }], lines: [],
+    }).mockResolvedValueOnce(emptyOverview);
+    wrap(<Overview />);
+    expect(await screen.findByText("Chưa tải được nhật ký truy cập")).toBeTruthy();
+    expect(screen.getByText("Bệnh viện Đà Nẵng")).toBeTruthy();
+    expect(screen.queryByText("Chưa có lần truy cập nào")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Chưa có lần truy cập nào")).toBeTruthy();
+  });
+
   it("flags emergency accesses waiting for review and shows the sentences", async () => {
     vi.mocked(getOverview).mockResolvedValue({ activeConsents: 2, parties: 2, accessLast30Days: 5, pendingEmergency: 1, lastAccess: entry(), expiringSoon: [consent()], places: [{ who: "Bệnh viện Đà Nẵng", consents: [consent()] }], daily: [{ date: "2026-11-19", count: 2, blocked: 1 }, { date: "2026-11-20", count: 0, blocked: 0 }], recent: [entry()], lines: ["Hiện có 2 nơi được phép xem dữ liệu của bạn."],
       flagged: 1, month: { month: "2026-11", label: "11/2026", looks: 3, places: 2, previousLooks: 1, blocked: 1, emergency: 0, granted: 1, revoked: 0, topPlace: { who: "Bệnh viện Đà Nẵng", count: 2 }, lines: ["Tháng 11/2026 có 3 lượt truy cập dữ liệu của bạn từ 2 nơi.", "Nhiều hơn tháng trước (1 lượt)."] } });
@@ -430,6 +444,25 @@ describe("my information", () => {
 });
 
 describe("public pages and navigation", () => {
+  it("restores Đồng thuận after exchanging the SSO callback", async () => {
+    const { settings, me } = session();
+    history.replaceState(null, "", "/?code=demo-code&state=demo-state");
+    sessionStorage.setItem("myhealth.pending", JSON.stringify({ verifier: "v", state: "demo-state", returnTo: "/dong-thuan" }));
+    vi.mocked(getConfig).mockResolvedValue({ ...settings, provenance: null });
+    vi.mocked(getMe).mockResolvedValue(me);
+    vi.mocked(getOptions).mockResolvedValue([]);
+    vi.mocked(getConsents).mockResolvedValue([]);
+    const exchange = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ access_token: "test", expires_in: 60 })));
+
+    render(<DisplayPrefsProvider><ToastProvider><App /></ToastProvider></DisplayPrefsProvider>);
+
+    expect(await screen.findByRole("heading", { name: "Đồng thuận" })).toBeTruthy();
+    expect(location.pathname).toBe("/dong-thuan");
+    expect(location.search).toBe("");
+    expect(exchange).toHaveBeenCalledTimes(1);
+    expect(getOverview).not.toHaveBeenCalled();
+  });
+
   it("landing promises what MyHealth is for and starts sign-in", async () => {
     const onSignIn = vi.fn();
     render(<Landing onSignIn={onSignIn} />);

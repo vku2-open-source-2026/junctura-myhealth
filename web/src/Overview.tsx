@@ -14,21 +14,24 @@ export function Overview() {
   return (
     <div className="space-y-7">
       <PageHeader title={`Xin chào, ${me.displayName}`} description="Bạn quyết định ai được xem dữ liệu sức khỏe của mình, và luôn biết ai đã xem." />
-      <Remote state={state} reload={reload}>{overview => (
-        <>
-          {overview.pendingEmergency > 0 && (
-            <AlertBanner level="warning" title={`${overview.pendingEmergency} lần truy cập cấp cứu đang chờ rà soát`}
+      <Remote state={state} reload={reload}>{overview => {
+        const activity = overview.accessUnavailable ? null : overview;
+        return <>
+          {!activity && <AlertBanner level="warning" title="Chưa tải được nhật ký truy cập"
+            action={<Button variant="secondary" onClick={reload}>Thử lại</Button>} />}
+          {activity && activity.pendingEmergency > 0 && (
+            <AlertBanner level="warning" title={`${activity.pendingEmergency} lần truy cập cấp cứu đang chờ rà soát`}
               action={<Link to="/cap-cuu" className="font-semibold underline">Xem chi tiết</Link>}>
               Bạn có thể xem lý do ở mục Cấp cứu nếu có.
             </AlertBanner>
           )}
 
-          {"flagsUnavailable" in overview && overview.flagsUnavailable === true && (
+          {activity?.flagsUnavailable === true && (
             <AlertBanner level="info" title="Chưa tải được các lượt đã đánh dấu" />
           )}
 
-          {overview.flagged > 0 && (
-            <AlertBanner level="notice" title={`Bạn đã đánh dấu ${overview.flagged} lần xem không nhận ra`}
+          {activity && activity.flagged > 0 && (
+            <AlertBanner level="notice" title={`Bạn đã đánh dấu ${activity.flagged} lần xem không nhận ra`}
               action={<Link to="/ai-da-xem?flagged=1" className="font-semibold underline">Xem lại</Link>}>
               Nếu không muốn nơi đó xem nữa, hãy thu hồi đồng thuận ở mục Đồng thuận.
             </AlertBanner>
@@ -41,24 +44,23 @@ export function Overview() {
             </AlertBanner>
           )}
 
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+          <div className={activity ? "grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : undefined}>
             <Card className="overflow-hidden border-brand-line">
               <div className="-m-5 bg-brand/5 p-5">
                 <p className="text-sm font-medium text-muted">Đang được phép xem dữ liệu của bạn</p>
                 <p className="mt-1 flex items-baseline gap-2"><span className="text-6xl font-bold tracking-tight text-brand">{overview.parties}</span><span className="text-xl text-ink-2">nơi</span></p>
                 <ul className="mt-4 space-y-2 text-base text-ink">{overview.lines.slice(0, 2).map(line => <li key={line} className="flex gap-2"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" /><span>{line}</span></li>)}</ul>
-                <p className="mt-4 text-sm text-muted">Chỉ đếm từ nhật ký của Junctura. Nội dung hồ sơ không có trong đây.</p>
               </div>
             </Card>
-            <Card title="Lượt truy cập 14 ngày qua" actions={<Badge tone="neutral">{overview.accessLast30Days} lượt / 30 ngày</Badge>}>
-              <ActivityChart daily={overview.daily} />
-            </Card>
+            {activity && <Card title="Lượt truy cập 14 ngày qua" actions={<Badge tone="neutral">{activity.accessLast30Days} lượt / 30 ngày</Badge>}>
+              <ActivityChart daily={activity.daily} />
+            </Card>}
           </div>
 
-          <Card title={`Tháng ${overview.month.label} của bạn`} actions={<Badge tone="neutral">Tính đến hôm nay</Badge>}>
-            <ul className="space-y-2 text-lg text-ink">{overview.month.lines.map(line => <li key={line} className="flex gap-2"><span aria-hidden className="mt-3 size-1.5 shrink-0 rounded-full bg-brand" /><span>{line}</span></li>)}</ul>
+          {activity && <Card title={`Tháng ${activity.month.label} của bạn`} actions={<Badge tone="neutral">Tính đến hôm nay</Badge>}>
+            <ul className="space-y-2 text-lg text-ink">{activity.month.lines.map(line => <li key={line} className="flex gap-2"><span aria-hidden className="mt-3 size-1.5 shrink-0 rounded-full bg-brand" /><span>{line}</span></li>)}</ul>
             <p className="mt-4 text-sm text-muted">Tóm tắt soạn theo quy tắc cố định từ nhật ký của Junctura, không dùng AI và không nói về nội dung đã xem.</p>
-          </Card>
+          </Card>}
 
           <Section title="Ai đang được xem dữ liệu của bạn" description="Mỗi thẻ là một nơi bạn đã cho phép." count={overview.places.length}
             actions={<Link to="/dong-thuan" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">Quản lý <ArrowRight aria-hidden className="size-4" /></Link>}>
@@ -81,11 +83,11 @@ export function Overview() {
             )}
           </Section>
 
-          <Section title="Gần đây" description="Các lần có nơi hỏi dữ liệu của bạn."
+          {activity && <Section title="Gần đây" description="Các lần có nơi hỏi dữ liệu của bạn."
             actions={<Link to="/ai-da-xem" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">Xem tất cả <ArrowRight aria-hidden className="size-4" /></Link>}>
             <Card>
-              {overview.recent.length === 0 ? <EmptyState title="Chưa có lần truy cập nào">Khi có nơi hỏi dữ liệu của bạn, bạn sẽ thấy ở đây.</EmptyState> : (
-                <ul className="divide-y divide-line">{overview.recent.map(entry => (
+              {activity.recent.length === 0 ? <EmptyState title="Chưa có lần truy cập nào">Khi có nơi hỏi dữ liệu của bạn, bạn sẽ thấy ở đây.</EmptyState> : (
+                <ul className="divide-y divide-line">{activity.recent.map(entry => (
                   <li key={entry.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <PlaceAvatar who={entry.who} />
                     <div className="min-w-0 flex-1">
@@ -97,9 +99,9 @@ export function Overview() {
                 ))}</ul>
               )}
             </Card>
-          </Section>
-        </>
-      )}</Remote>
+          </Section>}
+        </>;
+      }}</Remote>
     </div>
   );
 }
