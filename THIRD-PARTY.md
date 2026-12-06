@@ -37,17 +37,18 @@ Bản build giữ toàn văn giấy phép OFL của hai họ phông trong `web/d
 
 ## 3. Công cụ phát triển (không phân phối)
 
-Chỉ dùng khi build và kiểm thử, không nằm trong sản phẩm chạy: TypeScript, Vite, Vitest, Testing Library, jsdom, Tailwind CSS, các công cụ đi kèm và phụ thuộc của chúng (khoảng 237 gói).
+Chỉ dùng khi build và kiểm thử, không nằm trong sản phẩm chạy: TypeScript, Vite, Vitest, Testing Library, jsdom, Tailwind CSS, các công cụ đi kèm và phụ thuộc của chúng (242 gói có `dev: true` trong `web/package-lock.json`).
 
 | Giấy phép | Số gói |
 | --- | --- |
-| MIT | 204 |
+| MIT | 208 |
 | ISC | 8 |
 | MPL-2.0 | 12 |
 | Apache-2.0 | 6 |
 | BSD-2-Clause, BSD-3-Clause | 2 + 2 |
 | MIT-0, 0BSD | 1 + 1 |
 | CC-BY-4.0 | 1 |
+| BlueOak-1.0.0 | 1 |
 
 Các gói MPL-2.0 là công cụ biên dịch (như `lightningcss`), được dùng nguyên bản, không sửa và không đóng vào sản phẩm. Gói CC-BY-4.0 là dữ liệu trình duyệt hỗ trợ (`caniuse-lite`), chỉ dùng lúc build.
 

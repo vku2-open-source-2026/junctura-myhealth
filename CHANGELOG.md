@@ -9,6 +9,8 @@ All notable changes to Junctura MyHealth are recorded here. The format follows
 
 ## Unreleased
 
+- Align quick-start, consent, access history, and dependency documentation with the release.
+
 ## 0.6.0
 
 - Use the shared Junctura Suite version for the component release.
