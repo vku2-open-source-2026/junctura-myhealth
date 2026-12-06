@@ -32,8 +32,8 @@ MyHealth thuộc Tầng 3 cùng Junctura Health và các ứng dụng Clinic, Ho
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/06-overview-desktop.png" alt="Tổng quan"><br><sub><b>Tổng quan</b></sub></td>
-    <td width="50%"><img src="docs/screenshots/07-consents-desktop.png" alt="Đồng thuận chia sẻ dữ liệu"><br><sub><b>Đồng thuận chia sẻ dữ liệu</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/preview-1.png" alt="Tổng quan"><br><sub><b>Tổng quan</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/preview-2.png" alt="Đồng thuận chia sẻ dữ liệu"><br><sub><b>Đồng thuận chia sẻ dữ liệu</b></sub></td>
   </tr>
 </table>
 
