@@ -26,6 +26,17 @@ MyHealth thuộc Tầng 3 cùng Junctura Health và các ứng dụng Clinic, Ho
 | --- | --- | --- |
 | Tầng 3 · MyHealth | DX-OS (Core, Tầng 1) cho định danh, đồng thuận, nhật ký và lưu trữ. Dùng hợp đồng, giao diện và cấu hình demo từ Junctura Health | Trình duyệt người bệnh |
 
+## Xem nhanh
+
+Ảnh chụp từ bản demo, dữ liệu là dữ liệu giả lập.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/06-overview-desktop.png" alt="Tổng quan"><br><sub><b>Tổng quan</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/07-consents-desktop.png" alt="Đồng thuận chia sẻ dữ liệu"><br><sub><b>Đồng thuận chia sẻ dữ liệu</b></sub></td>
+  </tr>
+</table>
+
 ## Điểm nổi bật
 
 - Cấp quyền theo thời hạn, dùng gói gợi ý hoặc thu hồi toàn bộ quyền hiện hành.
