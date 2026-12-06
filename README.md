@@ -27,7 +27,7 @@ Dữ liệu sức khỏe của một người nằm rải rác ở trạm y tế
 **Junctura MyHealth** là ứng dụng dành cho chính người bệnh trong Gói Y tế [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health), một app ngành ở **Tầng 3** của hệ sinh thái [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos) (Tầng 1). Ứng dụng làm ba việc:
 
 - **Cho phép** — chọn từng nơi, từng loại dữ liệu, từng mục đích, có thời hạn.
-- **Theo dõi** — xem mọi lần có nơi hỏi dữ liệu của bạn, kể cả lần bị chặn và các lần truy cập cấp cứu.
+- **Theo dõi** — xem các lượt hỏi dữ liệu gần nhất, kể cả lần bị chặn và các lần truy cập cấp cứu.
 - **Thu hồi** — đổi ý bằng một lần bấm, có hiệu lực ngay.
 
 MyHealth **không giữ bệnh án**. Đồng thuận và nhật ký truy cập do Junctura (Tầng 1) lưu và bảo vệ bằng nhật ký chuỗi băm; MyHealth chỉ hiển thị và gửi yêu cầu của chính người bệnh. Chỉ phần người bệnh tự khai (liên hệ khẩn cấp, nhóm máu, ghi chú) và mã của những lượt xem họ đánh dấu "không nhận ra" được lưu thành bản ghi của chính ứng dụng trên Junctura DX-OS; không có cơ sở dữ liệu, tệp dữ liệu hay volume cục bộ.
@@ -48,12 +48,12 @@ Tài khoản nhân viên (Clinic, Hospital, Pharmacy, Insurance) không vào đ�
 **Đồng thuận**
 - Cho phép một nơi xem một loại dữ liệu (hồ sơ chuyển tuyến, dị ứng, tiêm chủng, đơn thuốc, chi phí) **cho đúng mục đích** và trong 30 ngày đến 1 năm.
 - "Đang cho phép" gom theo từng nơi, kèm số ngày còn lại (màu và chữ báo khi còn dưới 14 ngày); mục "Có thể bạn muốn cho phép" gợi ý các nơi chưa được xem gì, bấm là mở sẵn biểu mẫu; "Lịch sử đồng thuận" cho các lần đã hết hạn hoặc đã thu hồi.
-- **Tạm khóa tất cả**: một nút thu hồi mọi đồng thuận đang có sau một bước xác nhận (nói rõ số đồng thuận và số nơi). **Gia hạn** hiện khi còn dưới 14 ngày: cho phép lại 90 ngày rồi thu hồi bản cũ. **Gói cho phép nhanh** ("Đi khám ở bệnh viện", "Mua thuốc ở nhà thuốc", "Thanh toán bảo hiểm y tế") liệt kê từng mục để người bệnh xem lại trước khi đồng ý; mục đã cho phép thì không đưa vào gói.
+- **Tạm khóa tất cả**: một nút thu hồi mọi đồng thuận đang có sau một bước xác nhận (nói rõ số đồng thuận và số nơi). **Gia hạn** chỉ hiện khi đồng thuận còn hiệu lực, còn tối đa 14 ngày và vẫn có lựa chọn tương ứng. MyHealth thu hồi quyền cũ trước rồi cấp lại trong 90 ngày. Nếu cấp lại thất bại, quyền cũ vẫn bị thu hồi và người bệnh có thể cho phép lại. **Gói cho phép nhanh** ("Đi khám ở bệnh viện", "Mua thuốc ở nhà thuốc", "Thanh toán bảo hiểm y tế") liệt kê từng mục để người bệnh xem lại trước khi đồng ý; mục đã cho phép thì không đưa vào gói.
 - Thu hồi có hộp xác nhận nói rõ hậu quả; từ lúc thu hồi, nơi đó bị chặn.
 - Lựa chọn được kiểm tra ở máy chủ trước khi gửi (nơi, mục đích nằm trong hợp đồng, thời hạn 1–365 ngày).
 
 **Ai đã xem dữ liệu của tôi**
-- Nhật ký từ Junctura: ai, lúc nào, loại dữ liệu, mục đích, kết quả (đã xem, đang xử lý, bị chặn). Nhóm theo ngày (giờ Việt Nam), có dải số liệu (lượt truy cập, số nơi, bị chặn, cấp cứu); lọc theo 7 ngày, 30 ngày, tất cả và theo nơi xem.
+- MyHealth tải một trang nhật ký từ Core. Khi Core trả nhật ký rút gọn, MyHealth báo chỉ hiện 200 lượt gần nhất. Mỗi lượt cho biết nơi xem, thời điểm, loại dữ liệu, mục đích và kết quả (đã xem, đang xử lý, bị chặn). Nhật ký nhóm theo ngày (giờ Việt Nam), có dải số liệu (lượt truy cập, số nơi, bị chặn, cấp cứu) và có bộ lọc 7 ngày, 30 ngày và nơi xem. Chọn **Tất cả** ở bộ lọc thời gian để xem các lượt đã tải ở mọi ngày.
 - Nhật ký **không chứa nội dung** đã xem, chỉ cho biết có lần truy cập.
 - **Đánh dấu lượt xem lạ**: bấm "Tôi không nhận ra lần này" ở một lượt đã xem. Lượt đó có nhãn "Đã đánh dấu", kèm gợi ý thu hồi đồng thuận của nơi đó (đường dẫn sang Đồng thuận) và có thể bỏ đánh dấu. Tổng quan nhắc số lượt đã đánh dấu. Dấu chỉ nằm trong Sổ sức khỏe của người bệnh để nhắc họ, không báo cho nơi đã xem và không đổi nhật ký của Junctura.
 - **Tải nhật ký (CSV)**: lưu đúng các dòng đang hiện (theo bộ lọc) thành tệp mở được bằng Excel, giờ Việt Nam, để giữ lại hoặc đưa khi khiếu nại. Tệp không chứa nội dung đã xem.
@@ -178,7 +178,7 @@ Chọn phiên bản của app trong [manifest Suite](https://github.com/vku2-ope
 
 ## Bắt đầu nhanh
 
-**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [Junctura DX-OS 0.3.0](https://github.com/vku2-open-source-2026/junctura-dxos) đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục MyHealth; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
+**Yêu cầu:** Git, Node.js 24 (xem `.node-version`). Chạy đủ cả hệ thống cần thêm Docker, [Junctura DX-OS 0.6.0](https://github.com/vku2-open-source-2026/junctura-dxos) đang chạy (`npm run local:up`) và [junctura-health](https://github.com/vku2-open-source-2026/junctura-health) đã chạy `npm run demo:setup`. Hai repo này nằm cạnh thư mục MyHealth; nếu ở nơi khác, đặt `JUNCTURA_HEALTH_DIR`.
 
 ```sh
 git clone https://github.com/vku2-open-source-2026/junctura-myhealth.git
@@ -189,13 +189,13 @@ npm run build         # build giao diện vào web/dist
 npm start             # chạy máy chủ
 ```
 
-Hoặc dùng bản phát hành: tải `junctura-myhealth-0.3.0.tar.gz` và `junctura-myhealth-0.3.0.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-myhealth/releases), kiểm tra bằng `sha256sum -c junctura-myhealth-0.3.0.tar.gz.sha256`, giải nén (`tar -xzf junctura-myhealth-0.3.0.tar.gz`), vào thư mục `junctura-myhealth-0.3.0` rồi chạy các lệnh trên từ `npm ci`.
+Hoặc dùng bản phát hành: tải `junctura-myhealth-0.6.0.tar.gz` và `junctura-myhealth-0.6.0.tar.gz.sha256` từ [Releases](https://github.com/vku2-open-source-2026/junctura-myhealth/releases), kiểm tra bằng `sha256sum -c junctura-myhealth-0.6.0.tar.gz.sha256`, giải nén (`tar -xzf junctura-myhealth-0.6.0.tar.gz`), vào thư mục `junctura-myhealth-0.6.0` rồi chạy các lệnh trên từ `npm ci`.
 
 Mở <http://localhost:5183> và đăng nhập bằng `benhnhan.an` (Nguyễn Văn An). Mật khẩu demo nằm trong `.junctura/demo/accounts.env` của junctura-health. Tài khoản `benhnhan.binh` dùng cho cảnh cấp cứu.
 
-**Xem trên điện thoại.** Đặt `HOST=0.0.0.0` rồi mở MyHealth bằng địa chỉ mạng nội bộ của máy. Chú ý: cổng đăng nhập chỉ chấp nhận địa chỉ đã đăng ký cho ứng dụng web (`localhost:5183`), nên để thử trên điện thoại thật cần đăng ký thêm địa chỉ đó trong Junctura.
+**Xem trên điện thoại.** Đặt `HOST=0.0.0.0` để MyHealth lắng nghe trên mạng nội bộ. Khi mở bằng IP nội bộ, dùng HTTPS để trình duyệt có ngữ cảnh an toàn cho đăng nhập PKCE và đăng ký URL chuyển hướng tương ứng trong Junctura. Xem [hướng dẫn dùng điện thoại thật](docs/CHAY-DEMO.md#điện-thoại-thật).
 
-**Chạy bằng Docker.** Cần Docker, Junctura DX-OS 0.3.0 đang chạy ở máy bạn (`npm run local:up`) và junctura-health đã chạy `demo:setup`:
+**Chạy bằng Docker.** Cần Docker, Junctura DX-OS 0.6.0 đang chạy ở máy bạn (`npm run local:up`) và junctura-health đã chạy `demo:setup`:
 
 ```sh
 docker compose up --build
