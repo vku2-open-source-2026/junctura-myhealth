@@ -1,101 +1,109 @@
 <!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Changelog
+# Nhật ký thay đổi
 
-All notable changes to Junctura MyHealth are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura MyHealth. Bố cục tuân theo
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Số phiên bản tuân theo
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- Align quick-start, consent, access history, and dependency documentation with the release.
+- Cập nhật tài liệu hướng dẫn bắt đầu nhanh, cấp quyền, lịch sử truy cập và các gói phụ thuộc cho khớp với bản phát hành.
 
 ## 0.6.0
 
-- Use the shared Junctura Suite version for the component release.
-- Include full browser dependency and font license notices in the built application and verify them in the runtime image.
+- Phát hành thành phần theo số phiên bản chung của Junctura Suite.
+- Đưa đầy đủ thông báo giấy phép của các gói phụ thuộc chạy trên trình duyệt và của phông chữ vào bản dựng ứng dụng. Kiểm tra các thông báo này trong ảnh container dùng để chạy ứng dụng.
 
 ## 0.3.1
 
-- Document consent and identity requirements, and include web font notices and the runtime project license.
+- Ghi rõ các yêu cầu về cấp quyền và định danh. Bổ sung thông báo giấy phép phông chữ web và đưa giấy phép dự án vào bản chạy ứng dụng.
 
-### Fixed
+### Sửa lỗi
 
-- Keep consent details visible when access activity is unavailable, restore the consent page after sign-in, and offer account switching on sign-in failures.
-- Keep MyHealth available while record schema registration retries and show when saved marks cannot load.
-- Show reasons for emergency access when Junctura provides them.
-- Put the profile and patient QR code in the mobile navigation bar.
-- Renew consents only after revoking the old grant and clarify remaining permissions.
-- Open the full marked access log from the overview and include marks in CSV exports.
+- Vẫn hiển thị chi tiết cấp quyền khi không xem được hoạt động truy cập. Quay lại trang cấp quyền sau khi đăng nhập. Cho phép đổi tài khoản nếu đăng nhập thất bại.
+- Duy trì hoạt động của MyHealth trong lúc hệ thống thử đăng ký lại lược đồ bản ghi. Hiện thông báo khi không tải được các lượt đã đánh dấu.
+- Hiển thị lý do truy cập khẩn cấp khi Junctura cung cấp.
+- Đưa hồ sơ và mã QR bệnh nhân vào thanh điều hướng trên thiết bị di động.
+- Chỉ gia hạn sau khi đã thu hồi quyền cũ. Nêu rõ những quyền vẫn còn hiệu lực.
+- Cho phép mở nhật ký đầy đủ của các lượt truy cập đã đánh dấu từ trang Tổng quan. Đưa cả dấu đánh dấu vào tệp CSV xuất ra.
 
 ## [0.3.0] - 2026-12-04
 
-### Added
+### Thêm mới
 
-- Link saved profiles to their core records using optional Junctura console and app settings.
+- Liên kết hồ sơ đã lưu với bản ghi tương ứng trong hệ thống lõi thông qua các tùy chọn cấu hình trên bảng điều khiển Junctura và trong ứng dụng.
 
 ## [0.2.1] - 2026-12-01
 
-### Changed
+### Thay đổi
 
-- Store the self-declared profile and "not recognised" marks as app records on Junctura DX-OS through
-  `@junctura/server-client` (`myhealth_profile`, `myhealth_flagged_access`); remove SQLite, `MYHEALTH_DB`,
-  the data directory and the Compose data volume.
+- Lưu hồ sơ tự khai và dấu “không nhận ra” dưới dạng bản ghi ứng dụng trên Junctura DX-OS qua
+  `@junctura/server-client` (`myhealth_profile`, `myhealth_flagged_access`). Bỏ SQLite, `MYHEALTH_DB`,
+  thư mục dữ liệu và vùng lưu trữ dữ liệu của Compose.
 
 ## [0.2.0] - 2026-12-01
 
-### Added
+### Thêm mới
 
-- **Mark a look you do not recognise** on Who has looked: a button on each look, a "Đã đánh dấu" label, a hint to
-  revoke that place's consent (link to Consents) and a way to take the mark back. The Overview reminds how many looks
-  are marked. Marks are kept in the local SQLite per patient (only the log line's id), never sent to the place or to
-  Junctura. New `POST/DELETE /api/access/:id/flag`; only lines of the patient's own log can be marked.
-- **Pause everything** on Consents: one button revokes every active consent after a single confirmation that says how
-  many consents and places it covers. A partial failure is reported ("revoked 2, 1 left") and can be retried.
-- **Renew** a consent that ends within 14 days: grants it again for 90 days, then revokes the old one. If granting fails
-  the old consent is left untouched.
-- **Quick bundles** ("Visit the hospital", "Buy medicine", "Insurance claim"): the person reviews each item and picks a
-  duration; items already allowed are skipped. Matching uses the application id, so a place whose name is longer than
-  the option name ("Bệnh viện Đà Nẵng") is recognised.
-- **This month in plain sentences** on the Overview: looks and places this calendar month (Vietnam time), the place
-  that looked most, comparison with last month, blocked and emergency looks, consents given and revoked. Composed by
-  fixed rules from the access log (no model) and never says what was read. `/api/overview` returns it as `month`.
-- **Download the access log** as a CSV file (Who has looked): exactly the rows on screen, Vietnam time, with a byte
-  order mark for Excel, spreadsheet formulas defused. It holds who, when, kind of data, purpose and outcome, never the
-  content that was read.
+- **Đánh dấu lượt truy cập bạn không nhận ra** trên trang Ai đã xem. Mỗi lượt có nút đánh dấu, nhãn "Đã đánh dấu",
+  gợi ý thu hồi quyền của cơ sở đó (kèm liên kết đến trang Cấp quyền) và tùy chọn bỏ đánh dấu. Trang Tổng quan nhắc
+  bạn có bao nhiêu lượt đã đánh dấu. SQLite cục bộ chỉ lưu ID của mục nhật ký theo từng bệnh nhân. Dấu đánh dấu không
+  được gửi cho cơ sở hay Junctura. Thêm `POST/DELETE /api/access/:id/flag`. Bệnh nhân chỉ có thể đánh dấu các mục
+  trong nhật ký của chính mình.
+- **Tạm dừng tất cả** trên trang Cấp quyền. Một nút thu hồi mọi quyền đang có hiệu lực sau một lần xác nhận. Hộp
+  xác nhận nêu rõ số quyền và số cơ sở liên quan. Nếu chỉ thu hồi được một phần, ứng dụng báo kết quả
+  (“đã thu hồi 2 quyền, còn 1 quyền”) và cho phép thử lại.
+- **Gia hạn** quyền sẽ hết hạn trong vòng 14 ngày. Cấp lại quyền trong 90 ngày rồi thu hồi quyền cũ. Nếu cấp lại
+  thất bại, quyền cũ vẫn giữ nguyên.
+- **Gói cấp quyền nhanh** (“Đi khám”, “Mua thuốc”, “Yêu cầu thanh toán bảo hiểm”). Người dùng xem từng mục và chọn
+  thời hạn. Ứng dụng bỏ qua những mục đã được cấp quyền. Ứng dụng đối chiếu theo ID ứng dụng nên vẫn nhận ra cơ sở
+  có tên dài hơn tên trong tùy chọn (“Bệnh viện Đà Nẵng”).
+- **Tóm tắt tháng này bằng câu dễ hiểu** trên trang Tổng quan. Tóm tắt nêu số lượt truy cập và số cơ sở trong tháng
+  hiện tại theo giờ Việt Nam, cơ sở truy cập nhiều nhất, so sánh với tháng trước, các lượt bị chặn và lượt truy cập
+  khẩn cấp, cùng các quyền đã cấp và đã thu hồi. Ứng dụng tổng hợp từ nhật ký truy cập theo quy tắc cố định, không dùng
+  mô hình. Tóm tắt không cho biết nội dung đã được xem. `/api/overview` trả về phần tóm tắt trong trường `month`.
+- **Tải nhật ký truy cập** dưới dạng tệp CSV từ trang Ai đã xem. Tệp chứa đúng các dòng đang hiển thị, dùng giờ Việt Nam
+  và có dấu thứ tự byte để Excel đọc đúng. Các công thức bảng tính được vô hiệu hóa. Tệp ghi ai truy cập, khi nào,
+  loại dữ liệu, mục đích và kết quả. Tệp không chứa nội dung đã được xem.
 
-### Changed
+### Thay đổi
 
-- Redesigned the interface: Overview shows places allowed, a 14-day activity chart with a text alternative and the
-  latest looks; Consents groups by place and suggests places not yet allowed; Who has looked is grouped by day with a
-  stat strip; Emergency explains the three steps. `/api/overview` now also returns `places`, `daily` and `recent`.
-- Target Junctura DX-OS 0.3.0: use `accessId`, merged application access events and `exceptionalAccess` from
-  `/v1/me/data-access`, show recipient-unit consents, send the required consent `Idempotency-Key`, and pass
-  Junctura's 4xx error codes through.
+- Thiết kế lại giao diện. Trang Tổng quan hiển thị các cơ sở đã được cấp quyền, biểu đồ hoạt động trong 14 ngày có
+  văn bản thay thế và các lượt truy cập mới nhất. Trang Cấp quyền nhóm các quyền theo cơ sở và gợi ý cơ sở chưa được
+  cấp quyền. Trang Ai đã xem nhóm các lượt theo ngày và có thanh thống kê. Trang Khẩn cấp giải thích quy trình gồm ba
+  bước. `/api/overview` trả về thêm `places`, `daily` và `recent`.
+- Cập nhật để dùng Junctura DX-OS 0.3.0. Sử dụng `accessId`, các sự kiện truy cập ứng dụng đã hợp nhất và
+  `exceptionalAccess` từ `/v1/me/data-access`. Hiển thị quyền đã cấp cho đơn vị nhận dữ liệu. Gửi
+  `Idempotency-Key` theo yêu cầu khi cấp quyền và chuyển tiếp nguyên mã lỗi 4xx từ Junctura.
 
-### Notes
+### Ghi chú
 
-- Requires Junctura DX-OS 0.3.0.
-- 0.1.0 was never released or tagged; 0.2.0 is the first published version.
+- Yêu cầu Junctura DX-OS 0.3.0.
+- Phiên bản 0.1.0 chưa từng được phát hành hay gắn thẻ. Phiên bản 0.2.0 là bản công bố đầu tiên.
 
 ## 0.1.0 - 2026-11-20
 
-### Added
+### Thêm mới
 
-- **Sign-in** with a Junctura account (OpenID Connect, PKCE). Only accounts with the `patient` role of this
-  application get in; staff accounts and unknown roles are refused with 403.
-- **Consent** screen: grant a place access to one kind of data for stated purposes and a chosen duration
-  (30 days to 1 year), see what is allowed and the history, revoke with confirmation. Backed by Junctura's
-  `/v1/me/consents`; MyHealth forwards the patient's own token, so a patient can only ever see and change their own.
-- **Who has looked**: the access log from `/v1/me/data-access`, filtered by period and by place, with blocked
-  attempts shown as blocked.
-- **Emergency**: break-glass accesses to the patient's data with their review state.
-- **Overview**: counts and plain sentences (places allowed, looks in the last 30 days, emergencies waiting for
-  review, consents about to expire), composed by fixed rules.
-- **My information**: self-declared emergency contact, blood type and a note (SQLite), and the patient code as a QR
-  for a clinic to find the right record.
-- Phone-first interface on `@junctura/health-ui` (large text by default, bottom navigation, light and dark).
-- Server and web tests, `npm run check` and `npm run check:reuse`, GitHub Actions, Dockerfile and `compose.yaml`,
-  release workflow that publishes `junctura-myhealth-X.Y.Z.tar.gz`.
-- Project policies: `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `THIRD-PARTY.md`.
+- **Đăng nhập** bằng tài khoản Junctura (OpenID Connect, PKCE). Chỉ tài khoản có vai trò `patient` trong ứng dụng
+  mới được đăng nhập. Hệ thống trả lỗi 403 cho tài khoản nhân viên và tài khoản có vai trò không xác định.
+- Màn hình **Cấp quyền**. Cho phép một cơ sở truy cập một loại dữ liệu theo các mục đích đã nêu và trong thời hạn do
+  bệnh nhân chọn (từ 30 ngày đến 1 năm). Bệnh nhân có thể xem các quyền đã cấp và lịch sử, hoặc xác nhận để thu hồi
+  quyền. Tính năng dùng `/v1/me/consents` của Junctura. MyHealth chuyển tiếp token của chính bệnh nhân, nên họ chỉ
+  có thể xem và thay đổi quyền của mình.
+- **Ai đã xem**. Hiển thị nhật ký truy cập từ `/v1/me/data-access`, có bộ lọc theo khoảng thời gian và cơ sở.
+  Các lần truy cập bị chặn được hiển thị với trạng thái tương ứng.
+- **Khẩn cấp**. Hiển thị các lượt truy cập đặc biệt vào dữ liệu bệnh nhân theo cơ chế khẩn cấp và trạng thái rà soát
+  của từng lượt.
+- **Tổng quan**. Hiển thị số liệu và tóm tắt bằng câu dễ hiểu về các cơ sở đã được cấp quyền, lượt truy cập trong
+  30 ngày gần nhất, lượt truy cập khẩn cấp đang chờ rà soát và quyền sắp hết hạn. Nội dung được tổng hợp theo quy tắc
+  cố định.
+- **Thông tin của tôi**. Bệnh nhân tự khai thông tin liên hệ khẩn cấp, nhóm máu và ghi chú (SQLite). Mã bệnh nhân
+  hiển thị dưới dạng QR để phòng khám tìm đúng hồ sơ.
+- Giao diện ưu tiên điện thoại, xây dựng trên `@junctura/health-ui`. Mặc định dùng chữ lớn, có thanh điều hướng ở
+  dưới cùng và hỗ trợ giao diện sáng, tối.
+- Có kiểm thử cho máy chủ và giao diện web, các lệnh `npm run check` và `npm run check:reuse`, GitHub Actions,
+  Dockerfile và `compose.yaml`. Quy trình phát hành công bố tệp `junctura-myhealth-X.Y.Z.tar.gz`.
+- Chính sách dự án gồm `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` và `THIRD-PARTY.md`.
