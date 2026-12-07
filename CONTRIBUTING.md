@@ -5,15 +5,15 @@
 
 ## Quy trình
 
-1. Mở hoặc nhận một Issue.
-2. Tạo nhánh từ `main`: `feat/<việc>`, `fix/<việc>`, `docs/<việc>` hoặc `chore/<việc>`.
-3. Commit theo [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `chore:`, `test:`.
-4. Trước khi push, chạy `npm run check`, `npm run check:reuse` và `npm test` (và `npm run web:test` nếu sửa giao diện).
-5. Mở Pull Request vào `main`. Title viết tiếng Anh theo Conventional Commits, mô tả viết tiếng Việt theo mẫu. Cần CI xanh và một người khác duyệt.
+1. Mở một Issue mới hoặc nhận làm một Issue có sẵn.
+2. Tạo nhánh từ `main` và đặt tên theo dạng `feat/<việc>`, `fix/<việc>`, `docs/<việc>` hoặc `chore/<việc>`.
+3. Dùng một trong các tiền tố `feat:`, `fix:`, `docs:`, `chore:`, `test:` khi commit theo [Conventional Commits](https://www.conventionalcommits.org/).
+4. Trước khi push, chạy `npm run check`, `npm run check:reuse` và `npm test`. Nếu sửa giao diện, chạy thêm `npm run web:test`.
+5. Mở Pull Request vào `main`. Viết tiêu đề bằng tiếng Anh theo Conventional Commits và viết mô tả bằng tiếng Việt theo mẫu. Pull Request cần qua CI và được một người khác duyệt.
 
 ## Quy tắc bắt buộc
 
-- **Header SPDX ở đầu mọi file nguồn** (comment theo cú pháp của file):
+- Thêm header SPDX vào đầu mọi file nguồn, dùng cú pháp comment của từng file.
 
   <!-- REUSE-IgnoreStart -->
   ```js
@@ -22,15 +22,15 @@
   ```
   <!-- REUSE-IgnoreEnd -->
 
-  File không ghi được chú thích (JSON, dữ liệu) thì khai trong `REUSE.toml`.
-- **Không chép thư viện vào repo.** Khai báo trong `package.json` và commit lockfile; `node_modules/` không bao giờ được commit.
-- **Không dùng dữ liệu người bệnh thật.** Chỉ dùng dữ liệu giả lập (xem `junctura-health/seed`).
-- **Không commit bí mật** (`.env`, khóa, token). Dùng `.env.example` để mô tả biến môi trường.
-- **MyHealth không giữ bệnh án.** Đồng thuận và nhật ký truy cập luôn lấy từ Junctura; phần người bệnh tự khai và dấu "không nhận ra" là bản ghi của app trên Junctura DX-OS, không lưu cục bộ.
-- Hợp đồng năng lực dùng chung nằm ở `junctura-health/contracts`; đổi hợp đồng phải sửa ở đó trước.
+  Với file không hỗ trợ comment (JSON, file dữ liệu), khai báo file đó trong `REUSE.toml`.
+- Đừng chép thư viện vào repo. Khai báo thư viện trong `package.json` và commit lockfile. Không commit `node_modules/`.
+- Không dùng dữ liệu người bệnh thật. Chỉ dùng dữ liệu giả lập (xem `junctura-health/seed`).
+- Đừng commit thông tin bí mật (`.env`, khóa, token). Mô tả các biến môi trường trong `.env.example`.
+- MyHealth không lưu bệnh án và luôn lấy thông tin đồng thuận cùng nhật ký truy cập từ Junctura. App ghi phần người bệnh tự khai và dấu "không nhận ra" lên Junctura DX-OS, không lưu cục bộ.
+- Hợp đồng năng lực dùng chung nằm trong `junctura-health/contracts`. Khi cần thay đổi hợp đồng, hãy sửa ở đó trước.
 - Ghi thay đổi đáng chú ý vào mục `Unreleased` của `CHANGELOG.md`.
-- **Lỗ hổng bảo mật** báo riêng theo [SECURITY.md](SECURITY.md), không mở Issue công khai. Mọi người tham gia theo [Quy tắc ứng xử](CODE_OF_CONDUCT.md).
+- Báo riêng lỗ hổng bảo mật theo hướng dẫn trong [SECURITY.md](SECURITY.md) và không mở Issue công khai. Mọi người tham gia đều phải tuân thủ [Quy tắc ứng xử](CODE_OF_CONDUCT.md).
 
 ## Lưu ý khi chạy `npm run check:reuse`
 
-Công cụ `reuse` (6.2.0) đoán bảng mã của file từ 2048 byte đầu. File tài liệu có nhiều tiếng Việt ngay phần đầu (README, tài liệu) đôi khi bị đoán sai và báo thiếu header SPDX dù header vẫn có. Cách xử lý: khai file đó trong `REUSE.toml` (như đã làm với `SECURITY.md`). Đừng xóa header.
+Công cụ `reuse` (6.2.0) dựa vào 2048 byte đầu để đoán bảng mã của file. Với README hoặc các tài liệu khác có nhiều tiếng Việt ngay đầu file, công cụ đôi khi đoán sai bảng mã và báo thiếu header SPDX dù file đã có header. Nếu gặp lỗi này, khai báo file trong `REUSE.toml` như đã làm với `SECURITY.md` và giữ nguyên header.
