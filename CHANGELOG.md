@@ -9,6 +9,7 @@ Tài liệu này ghi lại mọi thay đổi đáng chú ý của Junctura MyHea
 
 ## Unreleased
 
+- Nâng `@junctura/health-contracts` lên 1.2.0: thời hạn gọi năng lực 8 giây và phiên bản hợp đồng mới.
 - Cập nhật tài liệu hướng dẫn bắt đầu nhanh, cấp quyền, lịch sử truy cập và các gói phụ thuộc cho khớp với bản phát hành.
 
 ## 0.6.0
